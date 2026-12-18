@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0b121c" />
   <title>正午田径场</title>
   <meta name="description" content="正午田径场：一款第三人称 3D 追逃小游戏。你在学校河道私自路亚被保安大叔发现，刷脸进入操场后想办法别被他撞到。Three.js 驱动，浏览器直接游玩。">
@@ -26,7 +26,9 @@
       --font:"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
     }
     *{box-sizing:border-box}
-    html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#090a07;font-family:var(--font);color:var(--paper)}
+    html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#090a07;font-family:var(--font);color:var(--paper);
+      touch-action:none;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%;
+      -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
     #viewport{position:fixed;inset:0}canvas{display:block;width:100%;height:100%;outline:none}
     .vignette{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 48%,transparent 60%,rgba(5,6,3,.18) 100%)}
     .death-vignette{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 30%,rgba(102,12,20,.08) 48%,rgba(139,18,27,.38) 74%,rgba(100,6,15,.78) 112%);will-change:opacity}
@@ -175,6 +177,55 @@
     .lobby-hint b{font-weight:500;color:rgba(241,236,223,.88)}
     @keyframes lobbyBreath{0%,100%{opacity:.42}50%{opacity:1}}
 
+    /* ===== 个人签名：固定在画面正下方，层级高于所有界面层（不被遮挡），视觉上保持克制 ===== */
+    .signature{position:fixed;left:50%;bottom:5px;transform:translateX(-50%);z-index:28;margin:0;
+      font-size:8px;font-weight:500;letter-spacing:.24em;text-indent:.24em;white-space:nowrap;
+      color:rgba(241,236,223,.34);pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+
+    /* ===== 触屏操控层：仅在粗指针设备上启用，布局参考手游横屏（左摇杆、右视角区、右下动作组） ===== */
+    .touch-ui{display:none}
+    body.touch .touch-ui{display:block}
+    body.touch .help,body.touch .lock-hint,body.touch #mouseHint{display:none}
+
+    .touch-stick{position:fixed;z-index:5;left:max(26px,env(safe-area-inset-left));bottom:max(30px,env(safe-area-inset-bottom));
+      width:132px;height:132px;border:1px solid var(--line);background:rgba(17,18,14,.42);pointer-events:auto;touch-action:none}
+    .touch-stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;
+      background:rgba(241,236,223,.22);border:1px solid rgba(241,236,223,.5);pointer-events:none;
+      transition:background .12s}
+    .touch-stick.active i{background:rgba(241,236,223,.36)}
+
+    .touch-look{position:fixed;z-index:4;top:34px;right:0;bottom:0;width:56%;pointer-events:auto;touch-action:none}
+
+    /* 动作组：主操作「出拳」占据右下两行（拇指热区），辅助键沿左侧纵向排开 */
+    .touch-actions{position:fixed;z-index:6;right:max(22px,env(safe-area-inset-right));bottom:max(26px,env(safe-area-inset-bottom));
+      display:grid;grid-template-columns:repeat(2,74px);grid-template-rows:repeat(3,60px);gap:12px;pointer-events:none}
+    .touch-actions button{appearance:none;border:1px solid var(--line);background:rgba(17,18,14,.62);color:var(--paper);
+      font:500 11px/1 var(--font);letter-spacing:.14em;height:60px;pointer-events:auto;touch-action:none;
+      -webkit-tap-highlight-color:transparent;transition:background .12s,border-color .12s}
+    #touchView{grid-column:2;grid-row:1}
+    #touchSprint{grid-column:1;grid-row:2}
+    #touchJump{grid-column:1;grid-row:3}
+    .touch-actions button.primary{grid-column:2;grid-row:2/span 2;height:auto;background:rgba(195,75,53,.24);border-color:rgba(195,75,53,.6);
+      font-size:13px;letter-spacing:.2em}
+    .touch-actions button.held{background:rgba(241,236,223,.24);border-color:rgba(241,236,223,.7)}
+    .touch-actions button.primary.held{background:rgba(195,75,53,.46)}
+
+    /* 触屏下体力/生命条收到底部中间，避开摇杆与动作组；底部留出签名位置 */
+    body.touch .bottom-bar{left:172px;right:186px;bottom:0;background:none;border-top:0;justify-content:center;padding:0 0 20px}
+    body.touch .vitals{width:min(300px,38vw);min-width:0}
+    /* 「隐藏界面」依赖键盘 H 键，触屏下无法恢复，隐藏该入口避免误触 */
+    body.touch #hideBtn{display:none}
+
+    /* 竖屏遮罩：仅粗指针设备竖持时出现 */
+    .rotate-hint{position:fixed;inset:0;z-index:45;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+      background:#0c0d09;color:var(--paper);text-align:center;padding:24px}
+    .rotate-hint strong{font-size:17px;font-weight:600;letter-spacing:.18em}
+    .rotate-hint span{font-size:11px;letter-spacing:.1em;color:var(--muted)}
+    .rotate-hint i{display:block;width:54px;height:32px;border:1px solid var(--red);margin-bottom:6px}
+    @media (orientation:portrait) and (pointer:coarse){
+      .rotate-hint{display:flex}
+    }
+
     @media(max-width:900px){
       .topbar{grid-template-columns:1fr auto;row-gap:5px; padding:7px 12px}
       .brand p{display:none}
@@ -202,6 +253,26 @@
       .story-title{font-size:30px}
       .lobby-keys{grid-template-columns:repeat(2,auto)}
       .lobby-info h3{font-size:15px}
+    }
+    /* 触屏设备：手机横屏宽度普遍在 900px 以下，但布局不应退化成桌面窄窗口的堆叠样式，
+       因此这里把大厅恢复成左右分栏，并按高度收紧间距。 */
+    body.touch .lobby-top{padding:16px 24px 0}
+    body.touch .lobby-brand h2{font-size:16px}
+    body.touch .lobby-brand p{display:none}
+    body.touch .lobby-bottom{flex-direction:row;align-items:flex-end;justify-content:space-between;gap:24px;padding:0 24px 22px}
+    body.touch .lobby-info{max-width:360px}
+    body.touch .lobby-info h3{font-size:15px;margin-bottom:10px}
+    body.touch .lobby-text{font-size:11px;line-height:1.75;margin-bottom:14px}
+    body.touch .lobby-keys{grid-template-columns:repeat(3,auto);gap:6px 16px}
+    body.touch .lobby-start{align-items:flex-end}
+    body.touch .lobby-start button{width:auto;padding:14px 40px}
+    body.touch .lobby-hint{text-align:right}
+    /* 大厅期间不显示游戏内控件：摇杆、视角区与动作组都只属于对局 */
+    body.touch.lobby-active .touch-ui{display:none}
+    @media(max-height:420px){
+      body.touch .lobby-top{padding:12px 24px 0}
+      body.touch .lobby-bottom{padding:0 24px 16px}
+      body.touch .lobby-text{display:none}
     }
     @media(prefers-reduced-motion:reduce){
       .story-hint,.adrenaline.show i,.stamina-panel.state-exhausted .stamina-fill,.lobby-hint{animation:none}
@@ -276,6 +347,24 @@
   <section class="game-over" id="gameOver" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle">
     <div class="game-card"><p class="game-eyebrow">生命耗尽</p><h2 id="gameOverTitle">你被淘汰了</h2><p class="game-description">体力见底后生命会持续流失，被保安大叔冲撞也会受伤。<br>重新调整节奏，再来一次。</p><button id="rebirthBtn">重新做人</button></div>
   </section>
+  <!-- 触屏操控层：仅 body.touch 时显示。摇杆写入 keys 等价键位，视角区直接驱动相机朝向，
+       动作组复用桌面端的 tryJump / startPlayerAttack / toggleView。 -->
+  <div class="touch-ui" id="touchUI">
+    <div class="touch-stick" id="touchStick"><i id="touchKnob"></i></div>
+    <div class="touch-look" id="touchLook"></div>
+    <div class="touch-actions">
+      <button type="button" id="touchView">视角</button>
+      <button type="button" id="touchSprint">加速</button>
+      <button type="button" id="touchJump">跳</button>
+      <button type="button" id="touchPunch" class="primary">出拳</button>
+    </div>
+  </div>
+  <div class="rotate-hint" aria-live="polite">
+    <i></i>
+    <strong>请横屏游玩</strong>
+    <span>把设备横过来即可继续</span>
+  </div>
+  <p class="signature">未登录 · 亲署</p>
   <section class="loading-screen" id="loading" aria-live="polite">
     <div class="load-brand"><strong>正午田径场</strong><span>杭州电子科技大学</span></div>
     <div class="loader">
@@ -6481,6 +6570,15 @@ function onMouseMove( event ) {
 	const movementX = event.movementX || event.mozMovementX || event.webkitMovementX || 0;
 	const movementY = event.movementY || event.mozMovementY || event.webkitMovementY || 0;
 
+	this.applyLook( movementX, movementY );
+
+}
+
+// 视角增量的统一入口：鼠标事件与触屏拖拽都走这里，俯仰夹紧与灵敏度只维护一份。
+PointerLockControls.prototype.applyLook = function ( movementX, movementY ) {
+
+	if ( this.enabled === false ) return;
+
 	const camera = this.camera;
 	_euler.setFromQuaternion( camera.quaternion );
 
@@ -6493,7 +6591,7 @@ function onMouseMove( event ) {
 
 	this.dispatchEvent( _changeEvent );
 
-}
+};
 
 function onPointerlockChange() {
 
@@ -6515,7 +6613,8 @@ function onPointerlockChange() {
 
 function onPointerlockError() {
 
-	// 由 console.error 降级为 console.warn：这是可恢复的运行环境限制，不再是未处理错误
+	// 指针锁定不可用属于可恢复的运行环境限制（内嵌浏览器、iframe 权限、ESC 后过快重锁），
+	// 用 warn 而非 error：调用方会监听 pointerlockerror 并降级为滑动视角。
 	console.warn( 'THREE.PointerLockControls: Pointer Lock API 不可用，已自动切换为滑动视角模式' );
 	this.dispatchEvent( { type: 'pointerlockerror' } );
 
@@ -6527,15 +6626,16 @@ THREE.PointerLockControls=PointerLockControls;
   <script>
   (() => {
     'use strict';
-    // ===== 外部资产：全部走相对路径（需通过 http(s) 访问，file:// 下浏览器会拦截 fetch），已废弃 Base64 内嵌 =====
+    // ===== 外部资产：模型与动作走相对路径加载，需通过 http(s) 访问（file:// 下浏览器会拦截 fetch） =====
     const ASSET_CONFIG=Object.freeze({
       root:'glb/',
-      // 文件名一律小写 kebab-case：GitHub Pages / Cloudflare 边缘节点区分大小写，
-      // 而 Windows 本地不区分，混用大小写会在本地跑通、线上 404。
+      // 文件名一律小写 kebab-case：线上托管区分大小写而 Windows 本地不区分，
+      // 混用大小写会出现「本地跑通、线上 404」。
       player:{dir:'player/',model:'player.glb',files:['player.glb','neutral-idle.glb','strut-walking.glb','run-jump.glb','joyful-jump.glb','ninja-run.glb','orc-idle.glb','drunk-run.glb','death.glb','hit.glb','hook-punch.glb','punch-combo.glb','roundhouse-kick.glb']},
       boss:{dir:'boss/',model:'boss.glb',files:['boss.glb','idle.glb','cycle-sprint.glb','goofy-running.glb']}
     });
-    // 动作绑定表：keys 为模糊匹配关键词（同时比对文件名与剪辑名），pick 保留原有的时长挑选规则。
+    // 动作绑定表：keys 为归一化后的模糊匹配关键词（同时比对文件名与剪辑名），
+    // pick 指定同一动作命中多个候选时的取舍规则。
     const ACTION_SPECS=Object.freeze({
       player:{
         idle:{keys:['neutralidle','idle'],pick:'longest'},
@@ -6658,15 +6758,22 @@ THREE.PointerLockControls=PointerLockControls;
     const loading = document.getElementById('loading');
     const progressFill = document.getElementById('progressFill');
     const loadLabel = document.getElementById('loadLabel');
+
+    // 输入形态判定：粗指针 + 触摸点即视为触屏设备；?touch=1 可在桌面浏览器里强制走触屏布局用于调试。
+    // 触屏下画质档位整体下调（像素比封顶 1、阴影贴图 1024），换取移动 GPU 的稳定帧率。
+    const isTouchDevice=new URLSearchParams(location.search).has('touch')||((matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0)&&'ontouchstart' in window);
+    const MAX_PIXEL_RATIO=isTouchDevice?1:1.5;
+    if(isTouchDevice)document.body.classList.add('touch');
+
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xa8d0ee); // 白天正午：浅蓝天空
+    scene.background = new THREE.Color(0xa8d0ee); // 正午浅蓝天空
     scene.fog = new THREE.FogExp2(0xe4f1fb, 0.00105); // 雾色与天穹地平线一致，避免接缝
     const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.12, 720);
     camera.position.set(126, 106, 142);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    const renderer = new THREE.WebGLRenderer({ antialias: !isTouchDevice, alpha: false, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_PIXEL_RATIO));
     renderer.setSize(innerWidth, innerHeight);
-    renderer.shadowMap.enabled = true; // 实时软阴影：太阳直射下的真实投影，告别"无阴影"的塑料感
+    renderer.shadowMap.enabled = true; // 太阳直射下的实时软阴影
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -7066,7 +7173,7 @@ THREE.PointerLockControls=PointerLockControls;
           box(rack,[1.02,.73,.3],[x,y,0],housing,[-.10,0,0]);
           box(rack,[.85,.55,.022],[x,y,.171],lampMat,[-.10,0,0]);
         }
-        // 白天正午：四角大灯柱的光源与光晕已删除，灯架造型完整保留。
+        // 正午场景不点灯：灯架与灯面只保留造型，不挂载光源也不投射光晕
         group.add(tower);
       });
       return addComponent('CornerFloodlights',group);
@@ -7086,9 +7193,8 @@ THREE.PointerLockControls=PointerLockControls;
         ctx.fillStyle='#7fb7af';ctx.fillRect(76,363,104,4);
       });
       const screenMat=new THREE.MeshStandardMaterial({color:0x91a4a8,map:screenTex,roughness:.48,metalness:.03,emissive:0x6c9ba5,emissiveMap:screenTex,emissiveIntensity:.35});
-      const TERMINAL_SPACING=2.6; // 适当加大终端间隔，让 2 米刷脸范围不再互相重叠
-      // 白天正午：刷脸机的独立照明灯已删除（灯臂与灯头造型保留），灯面不再发光。
-      const headLampGlow=material(0xd4e8ff,.3,0);
+      const TERMINAL_SPACING=2.6; // 终端间隔：2 米刷脸半径下相邻判定区互不重叠
+      const headLampGlow=material(0xd4e8ff,.3,0); // 灯面材质：正午场景不发光，仅作造型
       for(let i=0;i<8;i++){
         const unit=new THREE.Group();unit.name='FaceTerminal_'+String(i+1).padStart(2,'0');unit.position.set(i*TERMINAL_SPACING,0,0);
         box(unit,[.5,.065,.46],[0,.035,0],dark);contactShadow(unit,0,0,.9,.8,.55,.012);
@@ -7101,7 +7207,7 @@ THREE.PointerLockControls=PointerLockControls;
         const lens=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.018,12),dark);lens.rotation.x=Math.PI/2;lens.position.set(0,.282,.118);head.add(lens);
         const led=material(0x83c5b3,.3,0,{emissive:0x83c5b3,emissiveIntensity:1.2});box(head,[.055,.015,.012],[0,-.303,.119],led);
         box(unit,[.12,.2,.11],[.27,1.18,0],dark);box(unit,[.07,.015,.07],[.27,1.29,.02],led);
-        // 头顶灯臂与灯头造型（白天不发光，不再挂载任何光源）
+        // 头顶灯臂与灯头：正午场景只保留造型
         cylinderBetween(unit,[0,1.66,0],[0,2.05,0],.022,terminalMat,8);
         box(unit,[.30,.05,.26],[0,2.07,.13],dark);
         box(unit,[.24,.012,.19],[0,2.04,.13],headLampGlow);
@@ -7111,10 +7217,10 @@ THREE.PointerLockControls=PointerLockControls;
         scanSectors.push(sector);
         system.add(unit);
       }
-      // 地面排队标识与终端编号牌。
+      // 地面排队标识
       const queueMat=material(0x627a73,.9);
       for(let i=0;i<8;i++) box(system,[.45,.01,.03],[i*TERMINAL_SPACING,.025,1.4],queueMat);
-      // 原先的两盏共享补光已移除：改由每台机器自己的头顶光源负责，避免出现有的亮有的不亮。
+      // 入口小灯：只保留灯杆与灯罩造型，不挂载光源
       const lamp=new THREE.Group();lamp.name='TerminalReadingLamp';
       const lx=-2.0,lz=1.8,lampMetal=material(0x6f7f80,.55,.4),lampGlow=material(0xe2dfc6,.35,0);
       box(lamp,[.34,.07,.34],[lx,.035,lz],lampMetal);contactShadow(lamp,lx,lz,.7,.65,.35,.012);
@@ -7122,9 +7228,8 @@ THREE.PointerLockControls=PointerLockControls;
       cylinderBetween(lamp,[lx,2.65,lz],[lx+.48,2.65,lz-.32],.032,lampMetal,9);
       const shade=new THREE.Mesh(new THREE.ConeGeometry(.22,.18,16,1,true),new THREE.MeshStandardMaterial({color:0x778787,roughness:.55,metalness:.35,side:THREE.DoubleSide}));shade.position.set(lx+.48,2.55,lz-.32);lamp.add(shade);
       const bulb=new THREE.Mesh(new THREE.SphereGeometry(.065,10,7),lampGlow);bulb.position.set(lx+.48,2.47,lz-.32);lamp.add(bulb);
-      // 白天正午：入口小灯只保留造型，不发光也不投射光晕。
       system.add(lamp);
-      // 整排设备位于西侧短边围栏，屏幕朝向场内；碰撞体使用同一世界变换。
+      // 整排设备沿西侧短边围栏排开，屏幕朝向场内；碰撞体与判定区共用同一世界变换
       system.rotation.y=Math.PI/2;system.position.set(-99.25,0,-40);system.updateMatrixWorld(true);
       const worldPoint=new THREE.Vector3();
       const terminalForward=new THREE.Vector3(0,0,1).transformDirection(system.matrixWorld); // 屏幕朝向（世界空间）
@@ -7153,7 +7258,8 @@ THREE.PointerLockControls=PointerLockControls;
     // 阴影相机跟随玩家；沿相机自身的右/上轴按贴图像素取整，移动时阴影边缘不抖。
     const SUN_DIRECTION=new THREE.Vector3(22,59.5,30).normalize(),WORLD_UP=new THREE.Vector3(0,1,0);
     const SHADOW_HALF=60,SHADOW_DISTANCE=150; // 阴影覆盖玩家周围 120 米见方
-    const SHADOW_MAP_SIZE=4096,SHADOW_BIAS=-.00045,SHADOW_NORMAL_BIAS=.02; // 4096 贴图 → 每像素约 2.9 厘米；深度偏移约 11 厘米（与贴图尺寸成对，贴图越粗偏移越大）
+    // 桌面端 4096 贴图约 2.9 厘米/像素；触屏端降到 1024，深度偏移按贴图尺寸等比放大（见 applyShadowQuality）
+    const SHADOW_MAP_SIZE=isTouchDevice?1024:4096,SHADOW_BIAS=-.00045,SHADOW_NORMAL_BIAS=.02;
     const sunRight=new THREE.Vector3(),sunUp=new THREE.Vector3(),sunFocus=new THREE.Vector3();
     let sunLight=null;
     function updateSunShadow(){
@@ -7220,7 +7326,8 @@ THREE.PointerLockControls=PointerLockControls;
       clearTimeout(deathFallbackTimer);deathFallbackTimer=0;
       document.getElementById('gameOver').classList.add('show');
     }
-    // jumpVelocity 8.6 → 跳跃顶点约 2.24 米，高于 Boss 冲刺时的头顶高度，保证"从脚底滑过"不穿模。
+    // jumpVelocity 8.6 对应跳跃顶点约 2.24 米，高于 Boss 冲刺时的头顶高度：
+    // 起跳可以完整越过冲撞路线，落地后才回到判定范围内。
     const PLAYER_CONFIG=Object.freeze({height:1.85,walkSpeed:4.5,ninjaSpeed:14.0,drunkSpeed:6.0,walkAnimationSpeed:1.42,ninjaAnimationSpeed:1.55,jumpVelocity:8.6,gravity:16.5,spawn:[-72,-33]});
     const STAMINA_RULES=Object.freeze({weakThreshold:20});
     const HEALTH_RULES=Object.freeze({max:100,staminaZeroDrain:10,bossRamMin:20,bossRamMax:30});
@@ -7384,7 +7491,8 @@ THREE.PointerLockControls=PointerLockControls;
     }
     function hideBoss(){if(!boss)return;boss.root.visible=false;resetBossAI();}
 
-    // ===== Boss AI：锁死追踪 → 10 米内红光前摇 0.1 秒 → 锁定方向直线冲刺撞人 → 力竭 3 秒（不含任何攻击/血量） =====
+    // ===== Boss AI：待机 → 锁死追踪 → 10 米内红光前摇 → 锁定方向直线冲刺 → 力竭喘息，五段循环 =====
+    // 前摇与力竭时长都在区间内随机抽取，玩家无法预判出手时机，也无法稳定卡喘息窗口。
     const BOSS_STATE=Object.freeze({IDLE:'BOSS_IDLE',CHASE:'BOSS_CHASE',WINDUP:'BOSS_WINDUP',SPRINT:'BOSS_SPRINT',EXHAUSTED:'BOSS_EXHAUSTED'});
     const BOSS_AI=Object.freeze({
       idleSeconds:.8,
@@ -7392,7 +7500,7 @@ THREE.PointerLockControls=PointerLockControls;
       approachSpeed:18,           // 远距离（>40 米）疾跑入场，避免开场空跑
       approachDistance:40,
       sprintTriggerDistance:10,   // 距离 ≤10 米触发冲刺
-      warnDistance:14,            // 距离 ≤14 米开始提前亮红光预警（10 米时正好升到前摇起点亮度，随机前摇不再"突然"）
+      warnDistance:14,            // 距离 ≤14 米开始亮红光预警，10 米时恰好升到前摇起点亮度
       windupRange:[.18,.5],       // 冲刺前摇：每次在 0.18~0.5 秒之间随机（原地停住、全身爆红光），玩家无法预判出手时机
       sprintSpeed:18,             // 冲刺速度
       sprintTurnRate:1.5,         // 冲刺途中的最大转向速率（rad/s）：以直线猛冲为主，只做小幅修正
@@ -7487,7 +7595,7 @@ THREE.PointerLockControls=PointerLockControls;
       const moved=moveBoss(stepX,stepZ);
       if(!moved&&bossSidestepTimer<=0){bossSidestepTimer=.45;bossSidestepSign=-bossSidestepSign;}
     }
-    // 冲撞：把玩家撞飞（受击动作 + 击退滑行 + 短暂硬直），不掉血
+    // 冲撞结算：伤害与受击表现都由 applyPlayerHit 承担，这里只补音效与镜头震动
     function ramPlayer(){
       applyPlayerHit(bossSprintDirection.x,bossSprintDirection.z);
       if(!gameOver){playSfx('hit',bossPan());addShake(.32);} // 致命冲撞只播放淘汰表现，避免再叠一层受击音效
@@ -7500,7 +7608,7 @@ THREE.PointerLockControls=PointerLockControls;
     }
     function updateBoss(dt){
       if(!boss||!player)return;
-      if(gameOver||gameState!==STATE.BATTLE){ // 结算/离场：Boss 停止行动并回到待机姿势，不再原地空跑
+      if(gameOver||gameState!==STATE.BATTLE){ // 结算/离场：Boss 停止行动并回到待机姿势
         if(boss.currentAnimation!=='idle')playBossAnimation('idle');
         updateBossLean(0,dt);
         boss.mixer.update(dt);return;
@@ -7516,7 +7624,7 @@ THREE.PointerLockControls=PointerLockControls;
         chaseBoss(dt,distance>BOSS_AI.approachDistance?BOSS_AI.approachSpeed:BOSS_AI.chaseSpeed,distance);
         const warn=Math.max(0,Math.min(1,(BOSS_AI.warnDistance-distance)/(BOSS_AI.warnDistance-BOSS_AI.sprintTriggerDistance))); // 逼近时红光提前升起
         setBossGlow(warn*.35);setBossRing(1+warn*.15,warn*.3,0xd81e12);
-        if(distance<=BOSS_AI.sprintTriggerDistance)setBossState(BOSS_STATE.WINDUP); // 靠近到 10 米内立刻前摇冲刺，不再先追一段
+        if(distance<=BOSS_AI.sprintTriggerDistance)setBossState(BOSS_STATE.WINDUP); // 进入 10 米立刻转入前摇
       }else if(bossAiState===BOSS_STATE.WINDUP){
         desired=boss.currentAnimation; // 前摇只有 0.1 秒：不切动作，保持当前跑步姿势原地蓄力（避免 0.25 秒交叉淡入被打断造成抖动）
         faceBoss(bossToPlayer.x,bossToPlayer.z);
@@ -7616,7 +7724,7 @@ THREE.PointerLockControls=PointerLockControls;
       }else osc.connect(amp);
       amp.connect(audioMaster);osc.start(now);osc.stop(now+duration+.02);
     }
-    // 玩家音效统一走可爱风：圆润的三角波/正弦短音 + 上滑音（"啵""咻""叮"），不再用低沉的冲击声；Boss 的冲撞与尖啸保持写实压迫感。
+    // 玩家音效走圆润的三角波/正弦短音加上滑音；Boss 的冲撞与尖啸用低频与不协和音程保持压迫感。
     const SFX_SYNTH=Object.freeze({
       punch(ctx){const v=sfxVary();sfxTone(ctx,{frequency:540*v,duration:.1,attack:.003,type:'triangle',gain:.34,sweepTo:1240*v});sfxTone(ctx,{frequency:1320*v,duration:.08,attack:.003,type:'sine',gain:.16,sweepTo:1980*v,delay:.035});sfxNoise(ctx,{duration:.06,attack:.004,frequency:3400*v,q:1.3,type:'bandpass',gain:.12,sweepTo:1500*v});},                                      // 玩家挥拳："啵"的一声圆润上滑 + 一点星光
       hit(ctx){const v=sfxVary();sfxTone(ctx,{frequency:150*v,duration:.2,type:'sine',gain:.75,sweepTo:48});sfxNoise(ctx,{duration:.07,attack:.002,frequency:1100*v,q:.9,type:'bandpass',gain:.5});sfxNoise(ctx,{duration:.03,attack:.001,frequency:5200,q:1.5,type:'highpass',gain:.26});}, // Boss 冲撞：闷响 + 脆裂 + 瞬态
@@ -7693,7 +7801,7 @@ THREE.PointerLockControls=PointerLockControls;
 
     const keys=Object.create(null),clock=new THREE.Clock();
     let fallbackLook=false,lastMoveSpeed=0,lockHintTimer=0;
-    let perfElapsed=0,perfFrames=0,perfWarmup=120,renderPixelRatio=renderer.getPixelRatio(),pixelRatioCeiling=Math.min(devicePixelRatio,1.5);
+    let perfElapsed=0,perfFrames=0,perfWarmup=120,renderPixelRatio=renderer.getPixelRatio(),pixelRatioCeiling=Math.min(devicePixelRatio,MAX_PIXEL_RATIO);
     const followFocus=new THREE.Vector3(),moveDirection=new THREE.Vector3(),forward=new THREE.Vector3(),right=new THREE.Vector3();
     const viewDirection=new THREE.Vector3(),desiredCamera=new THREE.Vector3(),headPosition=new THREE.Vector3(),cameraOffset=new THREE.Vector3(),footWorld=new THREE.Vector3(),cameraKickOffset=new THREE.Vector3();
     const motionState=document.getElementById('motionState'),viewModeLabel=document.getElementById('viewModeLabel');
@@ -7783,7 +7891,8 @@ THREE.PointerLockControls=PointerLockControls;
         camera.position.copy(player.root.position).add(new THREE.Vector3(0,2.6,6));camera.lookAt(player.root.position.clone().add(new THREE.Vector3(0,1.18,-1)));
       }
     }
-    // 第一人称不能直接隐藏模型（阴影通道会跳过不可见物体，脚下就没有影子）：改为关掉颜色与深度写入，只保留阴影
+    // 第一人称不能直接隐藏模型：阴影通道会跳过不可见物体，脚下就没有影子。
+    // 这里只关掉颜色与深度写入，模型仍参与阴影投射。
     function setPlayerModelVisible(visible){
       if(!player)return;
       player.model.traverse(object=>{
@@ -7869,7 +7978,7 @@ THREE.PointerLockControls=PointerLockControls;
       recoverTimeScale:3.4,  // 收招段倍速
       cameraPush:.85,        // 出击镜头前推距离（米）
       fovKick:7,             // 出击 FOV 收紧角度（度）
-      impactRise:.08,        // 冲击缓入时长（秒）：镜头前推与 FOV 同步平滑到位，不再一帧跳变
+      impactRise:.08,        // 冲击缓入时长（秒）：镜头前推与 FOV 沿同一条包络平滑到位
       impactFall:6           // 冲击到位后的回落速率
     });
     // 各动作的节奏点（占整段动画的进度比例，由 GLB 动画数据实测得出）：
@@ -8291,8 +8400,8 @@ THREE.PointerLockControls=PointerLockControls;
     });
     addEventListener('keyup',event=>{if(controlledKeys.includes(event.code)){keys[event.code]=false;event.preventDefault();}});
     addEventListener('blur',()=>{Object.keys(keys).forEach(key=>keys[key]=false);});
-    renderer.domElement.addEventListener('pointerdown',event=>{if(lobbyActive)return;if(event.button===0&&(controls.isLocked||fallbackLook))startPlayerAttack();}); // 鼠标左键：出拳（锁定鼠标的那一下不算）
-    renderer.domElement.addEventListener('click',()=>{if(lobbyActive||gameOver||controls.isLocked||fallbackLook)return;controls.lock();});
+    renderer.domElement.addEventListener('pointerdown',event=>{if(lobbyActive||isTouchDevice)return;if(event.button===0&&(controls.isLocked||fallbackLook))startPlayerAttack();}); // 鼠标左键：出拳（锁定鼠标的那一下不算）
+    renderer.domElement.addEventListener('click',()=>{if(lobbyActive||gameOver||controls.isLocked||fallbackLook||isTouchDevice)return;controls.lock();});
     controls.addEventListener('lock',()=>{document.body.classList.add('pointer-locked');document.getElementById('mouseHint').innerHTML='<b>ESC</b> 解除锁定';});
     controls.addEventListener('unlock',()=>{Object.keys(keys).forEach(key=>keys[key]=false);document.body.classList.remove('pointer-locked');document.getElementById('mouseHint').innerHTML=fallbackLook?'<b>滑动鼠标</b> 转向':'<b>点击</b> 锁定鼠标';});
     // 指针锁定失败（内嵌浏览器 / iframe 权限 / ESC 后过快重锁）时自动降级为滑动视角，保证鼠标始终可用
@@ -8308,7 +8417,103 @@ THREE.PointerLockControls=PointerLockControls;
     renderer.domElement.addEventListener('wheel',event=>{
       if(lobbyActive||viewMode!=='third')return;event.preventDefault();thirdDistance=Math.max(3,Math.min(9.5,thirdDistance*(event.deltaY>0?1.08:.92)));
     },{passive:false});
-    addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);pixelRatioCeiling=Math.min(devicePixelRatio,1.5);renderPixelRatio=Math.min(pixelRatioCeiling,renderPixelRatio);renderer.setPixelRatio(renderPixelRatio);});
+
+    // ===== 触屏输入 =====
+    // 摇杆与按钮都写入 keys 等价键位，体力、动画、刷脸中断等既有逻辑无需改动即可生效；
+    // 视角拖拽走 controls.applyLook，与鼠标共用同一套俯仰夹紧与灵敏度。
+    const touchStick=document.getElementById('touchStick');
+    const touchKnob=document.getElementById('touchKnob');
+    const touchLook=document.getElementById('touchLook');
+    const touchState={stickId:null,stickX:0,stickY:0,lookId:null,lookX:0,lookY:0};
+    const STICK_DEADZONE=.22,STICK_TRAVEL=40,LOOK_GAIN=1.7;
+
+    function syncStickKeys(){
+      if(lobbyActive){keys.KeyW=keys.KeyS=keys.KeyA=keys.KeyD=false;return;} // 大厅期间角色保持静止
+      const x=touchState.stickX,y=touchState.stickY;
+      keys.KeyW=y<-STICK_DEADZONE;keys.KeyS=y>STICK_DEADZONE;
+      keys.KeyA=x<-STICK_DEADZONE;keys.KeyD=x>STICK_DEADZONE;
+    }
+    function resetTouchInput(){
+      touchState.stickId=null;touchState.stickX=0;touchState.stickY=0;touchState.lookId=null;
+      keys.KeyW=keys.KeyS=keys.KeyA=keys.KeyD=keys.ShiftLeft=false;
+      touchStick.classList.remove('active');
+      touchKnob.style.transform='';
+    }
+    function updateStick(touch){
+      const rect=touchStick.getBoundingClientRect();
+      let dx=touch.clientX-(rect.left+rect.width/2),dy=touch.clientY-(rect.top+rect.height/2);
+      const max=rect.width/2,len=Math.hypot(dx,dy);
+      if(len>max){dx=dx/len*max;dy=dy/len*max;}
+      touchState.stickX=dx/max;touchState.stickY=dy/max;
+      touchKnob.style.transform='translate('+(dx/max*STICK_TRAVEL).toFixed(1)+'px,'+(dy/max*STICK_TRAVEL).toFixed(1)+'px)';
+      syncStickKeys();
+    }
+    if(isTouchDevice){
+      const hold=(el,onDown,onUp)=>{
+        el.addEventListener('touchstart',event=>{event.preventDefault();el.classList.add('held');onDown&&onDown(event);},{passive:false});
+        const release=event=>{event.preventDefault();el.classList.remove('held');onUp&&onUp(event);};
+        el.addEventListener('touchend',release,{passive:false});
+        el.addEventListener('touchcancel',release,{passive:false});
+      };
+      touchStick.addEventListener('touchstart',event=>{
+        event.preventDefault();
+        const t=event.changedTouches[0];
+        touchState.stickId=t.identifier;touchStick.classList.add('active');updateStick(t);
+      },{passive:false});
+      touchStick.addEventListener('touchmove',event=>{
+        event.preventDefault();
+        for(const t of event.changedTouches)if(t.identifier===touchState.stickId)updateStick(t);
+      },{passive:false});
+      const stickEnd=event=>{
+        event.preventDefault();
+        for(const t of event.changedTouches){
+          if(t.identifier!==touchState.stickId)continue;
+          touchState.stickId=null;touchState.stickX=0;touchState.stickY=0;
+          touchStick.classList.remove('active');touchKnob.style.transform='';syncStickKeys();
+        }
+      };
+      touchStick.addEventListener('touchend',stickEnd,{passive:false});
+      touchStick.addEventListener('touchcancel',stickEnd,{passive:false});
+
+      touchLook.addEventListener('touchstart',event=>{
+        event.preventDefault();
+        const t=event.changedTouches[0];
+        touchState.lookId=t.identifier;touchState.lookX=t.clientX;touchState.lookY=t.clientY;
+      },{passive:false});
+      touchLook.addEventListener('touchmove',event=>{
+        event.preventDefault();
+        for(const t of event.changedTouches){
+          if(t.identifier!==touchState.lookId)continue;
+          controls.applyLook((t.clientX-touchState.lookX)*LOOK_GAIN,(t.clientY-touchState.lookY)*LOOK_GAIN);
+          touchState.lookX=t.clientX;touchState.lookY=t.clientY;
+        }
+      },{passive:false});
+      const lookEnd=event=>{
+        event.preventDefault();
+        for(const t of event.changedTouches)if(t.identifier===touchState.lookId)touchState.lookId=null;
+      };
+      touchLook.addEventListener('touchend',lookEnd,{passive:false});
+      touchLook.addEventListener('touchcancel',lookEnd,{passive:false});
+
+      hold(document.getElementById('touchJump'),()=>{if(lobbyActive)return;if(gameState===STATE.STORY)setState(STATE.BATTLE);else tryJump();});
+      hold(document.getElementById('touchPunch'),()=>{if(lobbyActive)return;startPlayerAttack();});
+      hold(document.getElementById('touchView'),()=>{if(lobbyActive)return;toggleView();});
+      hold(document.getElementById('touchSprint'),()=>{if(!lobbyActive)keys.ShiftLeft=true;},()=>{keys.ShiftLeft=false;});
+
+      // 触屏下大厅的操作说明换成触屏说明
+      const lobbyKeys=document.querySelector('.lobby-keys');
+      if(lobbyKeys){
+        lobbyKeys.innerHTML='<div><dt>左摇杆</dt><dd>移动</dd></div><div><dt>右屏拖动</dt><dd>转向</dd></div>'+
+          '<div><dt>加速</dt><dd>按住忍者跑</dd></div><div><dt>跳</dt><dd>跳跃</dd></div>'+
+          '<div><dt>出拳</dt><dd>攻击</dd></div><div><dt>视角</dt><dd>切换</dd></div>';
+      }
+      const lobbyMeta=document.querySelector('.lobby-meta');
+      if(lobbyMeta)lobbyMeta.innerHTML='<span>单人追逃</span><span>触屏端</span>';
+      const lobbyHint=document.querySelector('.lobby-hint');
+      if(lobbyHint)lobbyHint.textContent='点击按钮开始';
+      addEventListener('blur',resetTouchInput);
+    }
+    addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);pixelRatioCeiling=Math.min(devicePixelRatio,MAX_PIXEL_RATIO);renderPixelRatio=Math.min(pixelRatioCeiling,renderPixelRatio);renderer.setPixelRatio(renderPixelRatio);});
     if(new URLSearchParams(location.search).has('capture'))document.body.classList.add('capture');
     build();
   })();

@@ -3,8 +3,7 @@
   Cache-Control: no-cache
 
 # 模型与动作：内容不变则长期缓存。
-# 注意：glb 文件名一旦变化（例如换贴图重压），旧文件不会被自动清理，
-# 改内容时请同步改文件名，或在 Cloudflare 控制台手动清缓存。
+# 改内容时请同步改文件名，避免旧文件被长期缓存命中。
 /glb/*
   Cache-Control: public, max-age=31536000, immutable
 
