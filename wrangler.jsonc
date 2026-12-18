@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "run",
+  "compatibility_date": "2026-12-01",
+
+  // 纯静态站点：public/ 直接由 Cloudflare 边缘节点分发，不经过 Worker。
+  // 游戏没有任何服务端逻辑（无排行榜、无存档），所以不声明 main，
+  // 请求不会触发 Worker 调用，既省额度也少一跳延迟。
+  "assets": {
+    "directory": "./public"
+  },
+
+  "observability": {
+    "enabled": true
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "正午田径场",
+  "short_name": "正午田径场",
+  "description": "第三人称 3D 追逃小游戏：刷脸进入操场，别被保安大叔撞到",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0c0d09",
+  "theme_color": "#0b121c",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "screenshots/lobby.jpg", "sizes": "1280x720", "type": "image/jpeg", "form_factor": "wide", "label": "游戏大厅" },
+    { "src": "screenshots/roam.jpg", "sizes": "1280x720", "type": "image/jpeg", "form_factor": "wide", "label": "自由漫游" },
+    { "src": "screenshots/scan.jpg", "sizes": "1280x720", "type": "image/jpeg", "form_factor": "wide", "label": "刷脸入场" },
+    { "src": "screenshots/chase.jpg", "sizes": "1280x720", "type": "image/jpeg", "form_factor": "wide", "label": "被追捕" }
+  ]
+}

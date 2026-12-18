@@ -1,0 +1,14 @@
+{
+  "name": "run",
+  "version": "1.0.0",
+  "private": true,
+  "description": "正午田径场：第三人称 3D 追逃小游戏",
+  "license": "MIT",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
