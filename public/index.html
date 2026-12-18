@@ -101,6 +101,8 @@
     .story-hint{position:absolute;left:9vw;bottom:7vh;margin:0;font-size:10px;letter-spacing:.16em;color:rgba(241,236,223,.84);animation:storyBreath 2.6s ease-in-out infinite}
     @keyframes storyFadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
     @keyframes storyBreath{0%,100%{opacity:.34}50%{opacity:1}}
+    /* 触屏没有空格键，剧情面板改为整屏可点 */
+    body.touch .story-overlay{pointer-events:auto;cursor:pointer}
 
     .game-over{position:fixed;inset:0;z-index:30;display:none;align-items:flex-start;justify-content:flex-end;padding:10vh 9vw 14vh;background:rgba(5,6,4,.84);backdrop-filter:blur(9px);pointer-events:none}
     .game-over.show{display:flex;pointer-events:auto}
@@ -216,15 +218,33 @@
     /* 「隐藏界面」依赖键盘 H 键，触屏下无法恢复，隐藏该入口避免误触 */
     body.touch #hideBtn{display:none}
 
-    /* 竖屏遮罩：仅粗指针设备竖持时出现 */
+    /* 竖屏遮罩：由 JS 按实际视口宽高比切换（body.is-portrait），
+       不依赖 orientation 媒体查询——部分内置浏览器横屏后不会刷新该查询。 */
     .rotate-hint{position:fixed;inset:0;z-index:45;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;
       background:#0c0d09;color:var(--paper);text-align:center;padding:24px}
+    body.is-portrait .rotate-hint{display:flex}
     .rotate-hint strong{font-size:17px;font-weight:600;letter-spacing:.18em}
     .rotate-hint span{font-size:11px;letter-spacing:.1em;color:var(--muted)}
     .rotate-hint i{display:block;width:54px;height:32px;border:1px solid var(--red);margin-bottom:6px}
-    @media (orientation:portrait) and (pointer:coarse){
-      .rotate-hint{display:flex}
-    }
+    .rotate-hint button{appearance:none;border:0;border-radius:0;background:var(--paper);color:#11120e;padding:13px 38px;margin-top:8px;
+      font:600 12px var(--font);letter-spacing:.28em;text-indent:.28em;cursor:pointer;pointer-events:auto;transition:opacity .18s}
+    .rotate-hint button:hover{opacity:.86}
+    .rotate-hint button:focus-visible{outline:1px solid var(--red);outline-offset:4px}
+
+    /* 全屏开关：右上角小图标，不占视野；全屏与窗口两种状态下图标不同 */
+    .fullscreen-toggle{position:fixed;z-index:44;top:calc(4px + env(safe-area-inset-top));right:calc(6px + env(safe-area-inset-right));
+      width:26px;height:26px;padding:0;display:flex;align-items:center;justify-content:center;
+      appearance:none;border:0;border-radius:0;background:rgba(17,18,14,.5);color:rgba(241,236,223,.72);
+      cursor:pointer;pointer-events:auto;transition:color .18s,background .18s}
+    .fullscreen-toggle:hover{color:var(--paper);background:rgba(17,18,14,.78)}
+    .fullscreen-toggle:focus-visible{outline:1px solid var(--red);outline-offset:2px}
+    .fullscreen-toggle svg{width:14px;height:14px;display:block}
+    .fullscreen-toggle .icon-exit{display:none}
+    .fullscreen-toggle.is-fullscreen .icon-enter{display:none}
+    .fullscreen-toggle.is-fullscreen .icon-exit{display:block}
+    /* 顶栏右侧按钮整体让出全屏开关的位置，桌面端与触屏端同一套偏移 */
+    .status{margin-right:32px}
+    body.is-portrait .fullscreen-toggle{display:none}
 
     @media(max-width:900px){
       .topbar{grid-template-columns:1fr auto;row-gap:5px; padding:7px 12px}
@@ -359,11 +379,21 @@
       <button type="button" id="touchPunch" class="primary">出拳</button>
     </div>
   </div>
-  <div class="rotate-hint" aria-live="polite">
+  <div class="rotate-hint" id="rotateHint" aria-live="polite">
     <i></i>
     <strong>请横屏游玩</strong>
-    <span>把设备横过来即可继续</span>
+    <span id="rotateHintText">点击下方按钮会自动横屏并进入全屏</span>
+    <button type="button" id="rotateEnterBtn">进入游戏</button>
   </div>
+  <!-- 全屏开关：进入全屏后图标切换为「退出」，退出后仍可点回全屏 -->
+  <button type="button" class="fullscreen-toggle" id="fullscreenToggle" aria-label="切换全屏" title="切换全屏（F）">
+    <svg class="icon-enter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+      <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/>
+    </svg>
+    <svg class="icon-exit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+      <path d="M6 2v4H2M10 2v4h4M14 10h-4v4M2 10h4v4"/>
+    </svg>
+  </button>
   <p class="signature">未登录 · 亲署</p>
   <section class="loading-screen" id="loading" aria-live="polite">
     <div class="load-brand"><strong>正午田径场</strong><span>杭州电子科技大学</span></div>
@@ -387,7 +417,7 @@
       <h2 class="story-title">你被发现了</h2>
       <p class="story-text">你在学校河道私自路亚，被保安大叔发现了，快跑！</p>
     </div>
-    <p class="story-hint">按空格键开始游戏</p>
+    <p class="story-hint" id="storyHint">按空格键开始游戏</p>
   </section>
   <script>0,
 /**
@@ -6759,9 +6789,14 @@ THREE.PointerLockControls=PointerLockControls;
     const progressFill = document.getElementById('progressFill');
     const loadLabel = document.getElementById('loadLabel');
 
-    // 输入形态判定：粗指针 + 触摸点即视为触屏设备；?touch=1 可在桌面浏览器里强制走触屏布局用于调试。
+    // 输入形态判定：主指针为粗指针且没有精确指针（鼠标/触控笔）时视为触屏设备。
+    // 不要求 'ontouchstart' in window——部分内置浏览器不暴露该属性，会把手机误判成桌面端。
+    // 带触控屏的笔记本主指针仍是鼠标，hover 也可用，因此不会被误判。
+    // ?touch=1 可在桌面浏览器里强制走触屏布局用于调试。
+    const isTouchDevice=new URLSearchParams(location.search).has('touch')
+      ||(matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches)
+      ||matchMedia('(hover:none)').matches;
     // 触屏下画质档位整体下调（像素比封顶 1、阴影贴图 1024），换取移动 GPU 的稳定帧率。
-    const isTouchDevice=new URLSearchParams(location.search).has('touch')||((matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0)&&'ontouchstart' in window);
     const MAX_PIXEL_RATIO=isTouchDevice?1:1.5;
     if(isTouchDevice)document.body.classList.add('touch');
 
@@ -8312,6 +8347,8 @@ THREE.PointerLockControls=PointerLockControls;
       // rawDt 在源头夹紧：切后台再回来时 getDelta() 可能返回数秒甚至数分钟，
       // 不夹紧会让 mixer.update / 镜头震动衰减一步跨过整个动画或把震动直接清零。
       const rawDt=Math.min(clock.getDelta(),.5),dt=Math.min(rawDt,.1);
+      // 竖屏遮罩期间冻结玩法逻辑：画面被完全遮住，若继续推进玩家会在看不见的情况下被追上
+      if(document.body.classList.contains('is-portrait')){renderer.render(scene,camera);return;}
       beginFrameShake();
       if(player){updatePlayer(dt,rawDt);if(lobbyActive)updateLobbyCamera(dt);else{updateFollowCamera(dt);updateFaceScan(dt);}updateSunShadow();}
       updateBoss(dt);
@@ -8378,6 +8415,8 @@ THREE.PointerLockControls=PointerLockControls;
     document.getElementById('hideBtn').addEventListener('click',toggleUI);
     const controlledKeys=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight'];
     addEventListener('keydown',event=>{
+      // F：全屏切换。大厅、对局、结算三种状态下都可用，不拦截带修饰键的组合
+      if(!event.repeat&&event.code==='KeyF'&&!event.ctrlKey&&!event.metaKey&&!event.altKey){event.preventDefault();toggleFullscreen();return;}
       if(lobbyActive){ // 大厅期间只认「开始游戏」，其余游戏按键一律不响应
         if(!event.repeat&&(event.code==='Enter'||event.code==='NumpadEnter'||event.code==='Space')&&!event.ctrlKey&&!event.metaKey&&!event.altKey){event.preventDefault();leaveLobby();}
         return;
@@ -8448,7 +8487,13 @@ THREE.PointerLockControls=PointerLockControls;
       touchKnob.style.transform='translate('+(dx/max*STICK_TRAVEL).toFixed(1)+'px,'+(dy/max*STICK_TRAVEL).toFixed(1)+'px)';
       syncStickKeys();
     }
-    if(isTouchDevice){
+    // 触屏控件只在首次需要时绑定一次：初始化判定命中时立即绑定，
+    // 判定未命中但实际发生了触摸时再补绑（兜住媒体查询不可靠的内置浏览器）。
+    let touchControlsReady=false;
+    function initTouchControls(){
+      if(touchControlsReady)return;
+      touchControlsReady=true;
+      document.body.classList.add('touch');
       const hold=(el,onDown,onUp)=>{
         el.addEventListener('touchstart',event=>{event.preventDefault();el.classList.add('held');onDown&&onDown(event);},{passive:false});
         const release=event=>{event.preventDefault();el.classList.remove('held');onUp&&onUp(event);};
@@ -8511,9 +8556,74 @@ THREE.PointerLockControls=PointerLockControls;
       if(lobbyMeta)lobbyMeta.innerHTML='<span>单人追逃</span><span>触屏端</span>';
       const lobbyHint=document.querySelector('.lobby-hint');
       if(lobbyHint)lobbyHint.textContent='点击按钮开始';
+      const storyHint=document.getElementById('storyHint');
+      if(storyHint)storyHint.textContent='点击屏幕开始游戏';
       addEventListener('blur',resetTouchInput);
     }
-    addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);pixelRatioCeiling=Math.min(devicePixelRatio,MAX_PIXEL_RATIO);renderPixelRatio=Math.min(pixelRatioCeiling,renderPixelRatio);renderer.setPixelRatio(renderPixelRatio);});
+    if(isTouchDevice)initTouchControls();
+    // 判定未命中但实际发生了触摸：补绑触屏控件（只绑控件，画质档位已在初始化时确定）
+    addEventListener('touchstart',()=>{if(!touchControlsReady)initTouchControls();},{passive:true,once:true});
+
+    // 剧情面板整屏可点：触屏没有空格键，点任意位置推进
+    document.getElementById('storyOverlay').addEventListener('click',()=>{if(gameState===STATE.STORY)setState(STATE.BATTLE);});
+
+    // ===== 竖屏检测与全屏 =====
+    // 竖屏判定按实际视口宽高比走 JS，不依赖 orientation 媒体查询：
+    // 部分内置浏览器横屏后不会刷新该查询，会导致遮罩不消失。
+    const fullscreenToggle=document.getElementById('fullscreenToggle');
+    const rotateEnterBtn=document.getElementById('rotateEnterBtn');
+    function fullscreenElement(){
+      return document.fullscreenElement||document.webkitFullscreenElement||null;
+    }
+    function syncFullscreenButton(){
+      fullscreenToggle.classList.toggle('is-fullscreen',!!fullscreenElement());
+    }
+    function syncPortrait(){
+      // 只对触屏设备生效：桌面端把窗口拖成竖条属于正常操作，不该弹遮罩
+      // 全屏态下由系统锁定方向，遮罩一律收起
+      const touchMode=isTouchDevice||touchControlsReady;
+      const portrait=touchMode&&!fullscreenElement()&&innerHeight>innerWidth*1.05;
+      document.body.classList.toggle('is-portrait',portrait);
+    }
+    async function enterFullscreen(){
+      const root=document.documentElement;
+      try{
+        if(root.requestFullscreen)await root.requestFullscreen({navigationUI:'hide'});
+        else if(root.webkitRequestFullscreen)root.webkitRequestFullscreen();
+        else return false;
+      }catch(error){
+        console.warn('[fullscreen] 进入全屏失败',error);
+        return false;
+      }
+      // 横屏锁定需要全屏权限；不支持时静默跳过，交给用户手动转屏
+      if(screen.orientation&&screen.orientation.lock){
+        try{await screen.orientation.lock('landscape');}catch(error){/* 平台不支持或未授予权限 */}
+      }
+      return true;
+    }
+    function exitFullscreen(){
+      if(document.exitFullscreen)document.exitFullscreen();
+      else if(document.webkitExitFullscreen)document.webkitExitFullscreen();
+    }
+    function toggleFullscreen(){fullscreenElement()?exitFullscreen():enterFullscreen();}
+
+    fullscreenToggle.addEventListener('click',event=>{event.preventDefault();toggleFullscreen();});
+    rotateEnterBtn.addEventListener('click',async event=>{
+      event.preventDefault();
+      const entered=await enterFullscreen();
+      if(!entered){
+        // 平台不支持全屏 API（如 iPhone 上的 Safari）时，改提示手动转屏
+        const hint=document.getElementById('rotateHintText');
+        if(hint)hint.textContent='当前浏览器不支持自动全屏，请手动把设备横过来';
+      }
+      syncPortrait(); // 全屏成功时遮罩由 fullscreenchange 收起，失败则保持显示
+    });
+    ['fullscreenchange','webkitfullscreenchange'].forEach(type=>{
+      document.addEventListener(type,()=>{syncFullscreenButton();syncPortrait();});
+    });
+    addEventListener('orientationchange',syncPortrait);
+    addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);pixelRatioCeiling=Math.min(devicePixelRatio,MAX_PIXEL_RATIO);renderPixelRatio=Math.min(pixelRatioCeiling,renderPixelRatio);renderer.setPixelRatio(renderPixelRatio);syncPortrait();});
+    syncPortrait();
     if(new URLSearchParams(location.search).has('capture'))document.body.classList.add('capture');
     build();
   })();
