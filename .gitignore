@@ -17,3 +17,6 @@ Thumbs.db
 # 日志与临时文件
 *.log
 .tmp*
+
+# 本地备份与中间产物
+.backup/

@@ -48,6 +48,19 @@
     .roam-hint:before{content:"";width:5px;height:5px;background:var(--red);flex:0 0 auto}
     .roam-hint span{font-size:10px;color:var(--muted)}
     .roam-hint b{font-weight:500}
+    .battle-meta{grid-column:2;grid-row:1;justify-self:center;display:flex;align-items:baseline;gap:16px;pointer-events:none}
+    .battle-timer{display:flex;align-items:baseline;gap:8px;color:var(--paper);font-size:11px;letter-spacing:.06em;white-space:nowrap}
+    .battle-timer:before{content:"";width:5px;height:5px;background:var(--red);align-self:center;flex:0 0 auto}
+    .battle-timer span{font-size:9px;letter-spacing:.14em;color:var(--muted)}
+    .battle-timer strong{font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:.08em}
+    .battle-score{position:relative;display:flex;align-items:baseline;gap:7px;color:var(--paper);font-size:11px;letter-spacing:.06em;white-space:nowrap}
+    .battle-score[hidden]{display:none}
+    .battle-score:before{content:"";width:5px;height:5px;background:rgba(241,236,223,.66);align-self:center;flex:0 0 auto}
+    .battle-score span{font-size:9px;letter-spacing:.14em;color:var(--muted)}
+    .battle-score strong{font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:.08em}
+    .score-pulse{position:absolute;left:calc(100% + 7px);top:-1px;color:var(--paper);font-size:9px;font-weight:500;letter-spacing:.08em;opacity:0;transform:translateY(4px);pointer-events:none;white-space:nowrap}
+    .score-pulse.show{animation:scorePulse .72s ease-out both}
+    @keyframes scorePulse{0%{opacity:0;transform:translateY(4px)}30%{opacity:1;transform:translateY(-1px)}100%{opacity:0;transform:translateY(-8px)}}
     .status{justify-self:end;display:flex;align-items:center;gap:15px;font-size:10px;letter-spacing:.05em;color:var(--muted);white-space:nowrap}
     .status #viewModeLabel{color:rgba(241,236,223,.82)}
     .status button{appearance:none;border:0;background:none;color:var(--muted);font:400 10px/1.2 var(--font);letter-spacing:.05em;padding:5px 0;cursor:pointer;pointer-events:auto;transition:color .18s}
@@ -109,7 +122,9 @@
     .game-card{width:min(560px,86vw);padding:2px 0 2px 24px;border-left:2px solid var(--red);background:none;border-radius:0;text-align:left}
     .game-eyebrow{margin:0 0 14px;color:var(--red);font-size:9px;letter-spacing:.2em}
     .game-card h2{margin:0 0 16px;color:var(--paper);font-size:36px;font-weight:600;line-height:1.2;letter-spacing:.04em}
-    .game-description{margin:0 0 24px;max-width:460px;color:rgba(241,236,223,.72);font-size:12px;line-height:1.9;letter-spacing:.04em}
+    .game-description{margin:0 0 18px;max-width:460px;color:rgba(241,236,223,.72);font-size:12px;line-height:1.9;letter-spacing:.04em}
+    .game-score{display:flex;align-items:baseline;justify-content:space-between;gap:18px;padding:12px 0 0;margin:0 0 24px;border-top:1px solid var(--line);color:var(--muted);font-size:9px;letter-spacing:.16em}
+    .game-score strong{font-size:26px;font-weight:450;line-height:1;letter-spacing:.04em;color:var(--paper);font-variant-numeric:tabular-nums}
     .game-card button{appearance:none;border:0;border-radius:0;background:var(--paper);color:#11120e;padding:11px 22px;font:500 10px var(--font);letter-spacing:.12em;cursor:pointer;transition:opacity .18s}
     .game-card button:hover{opacity:.8}
     .game-card button:focus-visible{outline:1px solid var(--paper);outline-offset:4px}
@@ -134,7 +149,7 @@
     .adrenaline.show i{animation:adrenalineBeat var(--beat,.6s) ease-in-out infinite}
     @keyframes adrenalineBeat{0%,100%{opacity:0}50%{opacity:1}}
 
-    .roam-hint[hidden],.scan-panel[hidden],.story-overlay[hidden]{display:none}
+    .roam-hint[hidden],.scan-panel[hidden],.story-overlay[hidden],.battle-timer[hidden]{display:none}
     body[data-state="STATE_STORY"] .interface{opacity:0}
     body[data-state="STATE_STORY"] .interface,body[data-state="STATE_STORY"] .interface *{pointer-events:none!important}
     body[data-state="STATE_SCANNING"] .lock-hint,body[data-state="STATE_STORY"] .lock-hint,body[data-state="STATE_BATTLE"] .lock-hint{display:none}
@@ -249,6 +264,7 @@
     @media(max-width:900px){
       .topbar{grid-template-columns:1fr auto;row-gap:5px; padding:7px 12px}
       .brand p{display:none}
+      .battle-meta{grid-column:1/-1;grid-row:2;justify-self:start}
       .roam-hint{grid-column:1/-1;grid-row:2;justify-self:start}
       .status{gap:12px}.status #viewModeLabel{display:none}
       .bottom-bar{flex-wrap:wrap;gap:7px 16px;padding:7px 12px}
@@ -308,6 +324,10 @@
     <header class="topbar">
       <div class="brand"><i class="brand-mark"></i><h1>正午田径场</h1><p>杭州电子科技大学</p></div>
       <div class="roam-hint" id="roamHint"><span>目标</span><b>前往操场左侧的刷脸机</b></div>
+      <div class="battle-meta" id="battleMeta">
+        <div class="battle-timer" id="battleTimer" hidden aria-label="追逐计时"><span>计时</span><strong id="battleTimerValue">00:00</strong></div>
+        <div class="battle-score" id="battleScore" hidden aria-label="当前分数"><span>分数</span><strong id="battleScoreValue">000</strong><i class="score-pulse" id="battleScorePulse"></i></div>
+      </div>
       <div class="status">
         <span id="viewModeLabel">第三人称</span>
         <button id="resetBtn" title="重新开始（R）">重开<b>R</b></button>
@@ -365,7 +385,7 @@
     </div>
   </section>
   <section class="game-over" id="gameOver" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle">
-    <div class="game-card"><p class="game-eyebrow">生命耗尽</p><h2 id="gameOverTitle">你被淘汰了</h2><p class="game-description">体力见底后生命会持续流失，被保安大叔冲撞也会受伤。<br>重新调整节奏，再来一次。</p><button id="rebirthBtn">重新做人</button></div>
+    <div class="game-card"><p class="game-eyebrow">生命耗尽</p><h2 id="gameOverTitle">你被淘汰了</h2><p class="game-description">体力见底后生命会持续流失，被保安大叔冲撞也会受伤。<br>重新调整节奏，再来一次。</p><div class="game-score"><span>得分</span><strong id="finalScore">000</strong></div><button id="rebirthBtn">重新做人</button></div>
   </section>
   <!-- 触屏操控层：仅 body.touch 时显示。摇杆写入 keys 等价键位，视角区直接驱动相机朝向，
        动作组复用桌面端的 tryJump / startPlayerAttack / toggleView。 -->
@@ -6661,7 +6681,7 @@ THREE.PointerLockControls=PointerLockControls;
       root:'glb/',
       // 文件名一律小写 kebab-case：线上托管区分大小写而 Windows 本地不区分，
       // 混用大小写会出现「本地跑通、线上 404」。
-      player:{dir:'player/',model:'player.glb',files:['player.glb','neutral-idle.glb','strut-walking.glb','run-jump.glb','joyful-jump.glb','ninja-run.glb','orc-idle.glb','drunk-run.glb','death.glb','hit.glb','hook-punch.glb','punch-combo.glb','roundhouse-kick.glb']},
+      player:{dir:'player/',model:'player.glb',files:['player.glb','neutral-idle.glb','strut-walking.glb','run-jump.glb','joyful-jump.glb','ninja-run.glb','orc-idle.glb','drunk-run.glb','death.glb','hit.glb','hook-punch.glb','punch-combo.glb','roundhouse-kick.glb','hair.glb','nohair.glb']},
       boss:{dir:'boss/',model:'boss.glb',files:['boss.glb','idle.glb','cycle-sprint.glb','goofy-running.glb']}
     });
     // 动作绑定表：keys 为归一化后的模糊匹配关键词（同时比对文件名与剪辑名），
@@ -7352,6 +7372,8 @@ THREE.PointerLockControls=PointerLockControls;
     }
 
     let player=null,stamina=100,health=100,gameOver=false,deathAnimationFinished=false,uiTimer=0,playerSprinting=false;
+    // 掉发状态：hairProp 是地上的头发道具，hairHealAmount 记录被撞时扣掉的血量（捡回时原数奉还），hairDropAt 是掉落时刻
+    let hairProp=null,hairHealAmount=0,hairDropAt=0;
     // 结算兜底：倒地动画的 finished 事件不一定到来（fall 动作缺失时会回退到循环动作），
     // 超时后强制显示结算面板，避免玩家卡死在倒地状态无法重开。
     let deathFallbackTimer=0;
@@ -7359,6 +7381,7 @@ THREE.PointerLockControls=PointerLockControls;
       if(deathAnimationFinished)return;
       deathAnimationFinished=true;
       clearTimeout(deathFallbackTimer);deathFallbackTimer=0;
+      if(finalScore)finalScore.textContent=formatScore(score);
       document.getElementById('gameOver').classList.add('show');
     }
     // jumpVelocity 8.6 对应跳跃顶点约 2.24 米，高于 Boss 冲刺时的头顶高度：
@@ -7366,6 +7389,10 @@ THREE.PointerLockControls=PointerLockControls;
     const PLAYER_CONFIG=Object.freeze({height:1.85,walkSpeed:4.5,ninjaSpeed:14.0,drunkSpeed:6.0,walkAnimationSpeed:1.42,ninjaAnimationSpeed:1.55,jumpVelocity:8.6,gravity:16.5,spawn:[-72,-33]});
     const STAMINA_RULES=Object.freeze({weakThreshold:20});
     const HEALTH_RULES=Object.freeze({max:100,staminaZeroDrain:10,bossRamMin:20,bossRamMax:30});
+    // 掉发：道具可拾取半径、落地后多久才允许拾取（留出反应时间）、道具放大倍数
+    const HAIR_RULES=Object.freeze({pickupRadius:1.0,pickupDelayMs:3000,propScale:2.2});
+    // 计分：每撑过 intervalMs 记 intervalPoints 分，成功躲过一次冲刺再记 dodgePoints 分
+    const SCORE_RULES=Object.freeze({intervalMs:10000,intervalPoints:5,dodgePoints:10});
     // 被 Boss 冲撞：播放 Hit 受击动作 + 撞飞滑行 + 短暂硬直，并随机扣除 20~30 点生命
     const PLAYER_HIT=Object.freeze({stunSeconds:.55,knockbackSpeed:15,knockbackDecay:7,knockbackLift:3.2,timeScale:2.6,recoverSeconds:.4});
     let hitStunTimer=0,hitRecoverTimer=0;const knockback=new THREE.Vector3();
@@ -7420,6 +7447,93 @@ THREE.PointerLockControls=PointerLockControls;
       }
       trail.geometry.attributes.position.needsUpdate=true;
     }
+    function buildSkinTransferGrid(geometry){
+      const positions=geometry.attributes.position,cellSize=.0004,grid=new Map();
+      const key=(x,y,z)=>Math.round(x/cellSize)+'_'+Math.round(y/cellSize)+'_'+Math.round(z/cellSize);
+      for(let i=0;i<positions.count;i++){
+        const k=key(positions.getX(i),positions.getY(i),positions.getZ(i));
+        if(!grid.has(k))grid.set(k,[]);
+        grid.get(k).push(i);
+      }
+      return {
+        nearest(x,y,z){
+          const cx=Math.round(x/cellSize),cy=Math.round(y/cellSize),cz=Math.round(z/cellSize);
+          let best=-1,bestD2=Infinity;
+          for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(let dz=-1;dz<=1;dz++){
+            const bucket=grid.get((cx+dx)+'_'+(cy+dy)+'_'+(cz+dz));
+            if(!bucket)continue;
+            for(let n=0;n<bucket.length;n++){
+              const index=bucket[n];
+              const px=positions.getX(index)-x,py=positions.getY(index)-y,pz=positions.getZ(index)-z;
+              const d2=px*px+py*py+pz*pz;
+              if(d2<bestD2){bestD2=d2;best=index;}
+            }
+          }
+          if(best>=0)return best;
+          for(let i=0;i<positions.count;i++){
+            const px=positions.getX(i)-x,py=positions.getY(i)-y,pz=positions.getZ(i)-z;
+            const d2=px*px+py*py+pz*pz;
+            if(d2<bestD2){bestD2=d2;best=i;}
+          }
+          return best;
+        }
+      };
+    }
+    // nohair.glb 是玩家几何去掉头发（part_1）后的拆分导出，自带顶点色但没有蒙皮。
+    // 这里把它对齐到原模型包围盒，再用最近邻把原模型的蒙皮权重转移过来，绑到同一副骨架上，
+    // 这样掉发前后动作完全一致，只是头顶少了一块。
+    function createHairlessPlayer(assets,playerMesh,reflection){
+      const nohairAsset=assets.get(assetUrl('player','nohair.glb'));
+      if(!nohairAsset||!playerMesh)return null;
+      nohairAsset.scene.updateMatrixWorld(true);
+      const geometries=[];
+      nohairAsset.scene.traverse(object=>{
+        if(object.isMesh){
+          const geometry=object.geometry.clone();geometry.applyMatrix4(object.matrixWorld);
+          geometries.push(geometry);
+        }
+      });
+      if(!geometries.length)return null;
+      const playerGeometry=playerMesh.geometry;playerGeometry.computeBoundingBox();
+      const playerBox=playerGeometry.boundingBox.clone();
+      let nohairBox=new THREE.Box3();
+      geometries.forEach(geometry=>{geometry.computeBoundingBox();nohairBox.union(geometry.boundingBox);});
+      const playerSize=playerBox.getSize(new THREE.Vector3()),nohairSize=nohairBox.getSize(new THREE.Vector3());
+      const scale=playerSize.y/Math.max(.000001,nohairSize.y);
+      const offset=new THREE.Vector3(
+        playerBox.min.x-nohairBox.min.x*scale,
+        playerBox.min.y-nohairBox.min.y*scale,
+        playerBox.min.z-nohairBox.min.z*scale
+      );
+      const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,metalness:.25,envMap:reflection,envMapIntensity:.55});
+      material.name='HairlessPlayerMaterial';
+      const grid=buildSkinTransferGrid(playerGeometry);
+      const playerSkinIndices=playerGeometry.attributes.skinIndex.array,playerSkinWeights=playerGeometry.attributes.skinWeight.array;
+      const group=new THREE.Group();group.name='HairlessPlayerMeshes';group.visible=false;
+      geometries.forEach((sourceGeometry,index)=>{
+        const geometry=sourceGeometry.clone();
+        const positions=geometry.attributes.position;
+        for(let i=0;i<positions.count;i++)positions.setXYZ(i,positions.getX(i)*scale+offset.x,positions.getY(i)*scale+offset.y,positions.getZ(i)*scale+offset.z);
+        positions.needsUpdate=true;
+        const skinIndices=new Uint16Array(positions.count*4),skinWeights=new Float32Array(positions.count*4);
+        for(let i=0;i<positions.count;i++){
+          const nearest=grid.nearest(positions.getX(i),positions.getY(i),positions.getZ(i));
+          for(let k=0;k<4;k++){
+            skinIndices[i*4+k]=playerSkinIndices[nearest*4+k];
+            skinWeights[i*4+k]=playerSkinWeights[nearest*4+k];
+          }
+        }
+        geometry.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(skinIndices,4));
+        geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute(skinWeights,4));
+        const mesh=new THREE.SkinnedMesh(geometry,material);
+        mesh.name='HairlessPlayerMesh_'+index;
+        mesh.castShadow=false;mesh.receiveShadow=false;mesh.frustumCulled=false;
+        mesh.bind(playerMesh.skeleton,playerMesh.bindMatrix);
+        mesh.normalizeSkinWeights();
+        group.add(mesh);
+      });
+      return group;
+    }
     function createPlayer(assets){
       const modelAsset=assets.get(assetUrl('player',ASSET_CONFIG.player.model));
       if(!modelAsset)throw new Error('缺少 player.glb，无法创建玩家');
@@ -7435,7 +7549,8 @@ THREE.PointerLockControls=PointerLockControls;
           originals.forEach(mat=>{
             // 保留 GLTFLoader 创建的原始材质实例，仅统一物理参数与纹理。
             mat.color.set(0x30363a);mat.metalness=.58;mat.roughness=.58;
-            mat.bumpMap=carbon;mat.bumpScale=.012;mat.envMap=reflection;mat.envMapIntensity=.85;mat.needsUpdate=true;
+            mat.bumpMap=carbon;mat.bumpScale=.012;mat.envMap=reflection;mat.envMapIntensity=.85;
+            mat.needsUpdate=true;
           });
           object.frustumCulled=false;
         }
@@ -7472,9 +7587,91 @@ THREE.PointerLockControls=PointerLockControls;
       const footBones=[],toeBones=[];model.traverse(object=>{if(object.name.includes('LeftFoot')||object.name.includes('RightFoot'))footBones.push(object);else if(object.name.includes('Toe'))toeBones.push(object);});
       const footShadows=footBones.map(()=>contactShadow(shadowGroup,0,0,.54,.38,.45,.014));
       root.position.set(PLAYER_CONFIG.spawn[0],.014,PLAYER_CONFIG.spawn[1]);
+      let playerMesh=null;model.traverse(object=>{if(object.isSkinnedMesh)playerMesh=object;});
+      let hairlessModel=null;
+      if(playerMesh){
+        hairlessModel=createHairlessPlayer(assets,playerMesh,reflection);
+        if(hairlessModel){
+          hairlessModel.position.copy(playerMesh.position);
+          hairlessModel.quaternion.copy(playerMesh.quaternion);
+          hairlessModel.scale.copy(playerMesh.scale);
+          hairlessModel.visible=false;
+          playerMesh.parent.add(hairlessModel);
+        }
+      }
       addComponent('Player',root);const speedTrail=createSpeedTrail();
-      return {root,visual,model,mixer,actions,currentAction:actions.idle,speedTrail,footBones,toeBones,footShadows,currentAnimation:'idle',jumpType:null,bobPhase:0,bobStrength:0,planarVelocity:new THREE.Vector3(),verticalVelocity:0,grounded:true,height:PLAYER_CONFIG.height,footOffset:model.position.y};
+      return {root,visual,model,mixer,actions,currentAction:actions.idle,speedTrail,footBones,toeBones,footShadows,playerMesh,hairlessModel,hasHair:true,currentAnimation:'idle',jumpType:null,bobPhase:0,bobStrength:0,planarVelocity:new THREE.Vector3(),verticalVelocity:0,grounded:true,height:PLAYER_CONFIG.height,footOffset:model.position.y};
     }
+
+    // ===== 头发掉落：Boss 撞击后成为地板道具，3 秒后可走近捡回并回复当时扣掉的血量 =====
+    function createHairPickup(assets){
+      const asset=assets.get(assetUrl('player','hair.glb'));
+      if(!asset){console.warn('[hair] 缺少 hair.glb，掉落特效不可用');return null;}
+      const group=new THREE.Group();group.name='HairPickup';
+      const model=asset.scene.clone(true);
+      model.traverse(object=>{if(object.isMesh){object.frustumCulled=false;object.castShadow=false;object.receiveShadow=false;}});
+      model.updateMatrixWorld(true);
+      model.scale.setScalar(HAIR_RULES.propScale);
+      model.updateMatrixWorld(true);
+      // 缩放后重新量包围盒：把模型摆到以自身为中心、底面贴地的位置，方便直接放在落点
+      const scaledBox=new THREE.Box3().setFromObject(model);
+      const scaledCenter=scaledBox.getCenter(new THREE.Vector3());
+      model.position.set(-scaledCenter.x,-scaledBox.min.y,-scaledCenter.z);
+      group.add(model);
+      const ring=new THREE.Mesh(new THREE.RingGeometry(.32,.44,48),new THREE.MeshBasicMaterial({color:0xffc27a,transparent:true,opacity:.34,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+      ring.rotation.x=-Math.PI/2;ring.position.y=.02;ring.renderOrder=2;group.add(ring);
+      const glowTexture=canvasTexture(128,128,(ctx,w,h)=>{
+        const g=ctx.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);
+        g.addColorStop(0,'rgba(255,204,132,.9)');g.addColorStop(.45,'rgba(255,150,86,.28)');g.addColorStop(1,'rgba(255,120,60,0)');
+        ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+      });
+      const glow=new THREE.Mesh(new THREE.PlaneGeometry(1.1,1.1),new THREE.MeshBasicMaterial({map:glowTexture,color:0xffb066,transparent:true,opacity:.26,blending:THREE.AdditiveBlending,depthWrite:false}));
+      glow.rotation.x=-Math.PI/2;glow.position.y=.012;glow.renderOrder=2;group.add(glow);
+      group.visible=false;group.userData.ring=ring;group.userData.glow=glow;
+      addComponent('HairPickup',group);
+      return group;
+    }
+    // 掉发只切换模型可见性：有发时显示原模型，无发时显示 nohair 模型
+    function setPlayerHairVisible(visible){
+      if(!player)return;
+      player.hasHair=visible;
+      setPlayerModelVisible(viewMode==='third');
+    }
+    function dropPlayerHair(damage){
+      if(!hairProp||!player.hasHair)return;
+      hairHealAmount=damage;hairDropAt=performance.now();
+      const position=player.root.position;
+      hairProp.position.set(position.x,groundHeightAt(position.x,position.z)+.012,position.z);
+      hairProp.rotation.y=Math.random()*Math.PI*2;
+      hairProp.visible=true;
+      setPlayerHairVisible(false);
+    }
+    function pickupPlayerHair(){
+      if(!hairProp||!hairProp.visible)return;
+      hairProp.visible=false;hairDropAt=0;
+      health=Math.min(HEALTH_RULES.max,health+hairHealAmount);
+      hairHealAmount=0;
+      setPlayerHairVisible(true);
+      updateStaminaUI();
+    }
+    function resetHair(){
+      hairHealAmount=0;hairDropAt=0;
+      if(hairProp)hairProp.visible=false;
+      setPlayerHairVisible(true);
+    }
+    function updateHairPickup(dt){
+      if(!hairProp||!hairProp.visible)return;
+      const now=performance.now();
+      hairProp.rotation.y+=dt*1.25;
+      const ring=hairProp.userData.ring,glow=hairProp.userData.glow;
+      if(ring){ring.material.opacity=.3+.16*Math.sin(now*.004);ring.scale.setScalar(1+.06*Math.sin(now*.003));}
+      if(glow){glow.material.opacity=.22+.1*Math.sin(now*.0035);}
+      if(gameOver)return;
+      if(now-hairDropAt<HAIR_RULES.pickupDelayMs)return;
+      const dx=player.root.position.x-hairProp.position.x,dz=player.root.position.z-hairProp.position.z;
+      if(dx*dx+dz*dz<=HAIR_RULES.pickupRadius*HAIR_RULES.pickupRadius)pickupPlayerHair();
+    }
+    function hairState(){return {dropped:!!(hairProp&&hairProp.visible),hasHair:player?player.hasHair:false,heal:hairHealAmount,dropAt:hairDropAt,canPick:!!(hairProp&&hairProp.visible&&!gameOver&&performance.now()-hairDropAt>=HAIR_RULES.pickupDelayMs)};}
 
     // ===== Boss：模型与动作同样走外部资产并按动作名模糊绑定；进入 STATE_BATTLE 时才入场 =====
     const BOSS_CONFIG=Object.freeze({height:2.15,position:[0,0]});
@@ -7687,6 +7884,7 @@ THREE.PointerLockControls=PointerLockControls;
         if(!bossSprintHit&&(gap<=BOSS_AI.ramRadius||bossBlockedByPlayer)&&playerIsGrounded()){ // 撞到：把玩家撞飞，Boss 带着余势滑行一小段后力竭
           bossSprintHit=true;ramPlayer();bossRamSlide=BOSS_AI.ramFollowThrough;desired='idle';setBossState(BOSS_STATE.EXHAUSTED);
         }else if(bossTimer>=BOSS_AI.sprintSeconds||!moved){ // 扑空 / 撞墙 / 冲刺时间到：进入力竭
+          if(!bossSprintHit&&moved)awardScore(SCORE_RULES.dodgePoints); // 冲刺确实跑完且没撞到：躲避得分；撞墙不算躲避
           desired='idle';setBossState(BOSS_STATE.EXHAUSTED);
         }
       }else if(bossAiState===BOSS_STATE.EXHAUSTED){
@@ -7935,6 +8133,11 @@ THREE.PointerLockControls=PointerLockControls;
         const mats=Array.isArray(object.material)?object.material:[object.material];
         mats.forEach(mat=>{mat.colorWrite=visible;mat.depthWrite=visible;});
       });
+      // 无发时切到 nohair 模型；有发时切回原模型。第一人称下两者都隐藏。
+      if(player.hairlessModel){
+        player.hairlessModel.visible=visible&&!player.hasHair;
+        if(player.playerMesh)player.playerMesh.visible=visible&&player.hasHair;
+      }
     }
     function toggleView(){
       if(!player||gameOver)return;
@@ -8042,6 +8245,8 @@ THREE.PointerLockControls=PointerLockControls;
     function applyPlayerHit(dirX,dirZ){
       if(!player||gameOver)return false;
       const damage=Math.round(HEALTH_RULES.bossRamMin+Math.random()*(HEALTH_RULES.bossRamMax-HEALTH_RULES.bossRamMin));
+      // 只要还有头发，这次撞击就会把它撞成地板道具；之后再次被撞不再重复掉落。
+      if(player.hasHair&&!(hairProp&&hairProp.visible))dropPlayerHair(damage);
       health=Math.max(0,health-damage);
       updateStaminaUI();
       if(health<=0){triggerDeath();return true;}
@@ -8090,6 +8295,7 @@ THREE.PointerLockControls=PointerLockControls;
     }
     function triggerDeath(){
       if(gameOver)return;
+      stopBattleTimer(); // 淘汰即停止计时，倒地动画期间也不再累计
       if(viewMode==='first')toggleView(); // 第一人称下先切回第三人称，让倒地动画可见
       controls.enabled=false; // 倒地期间停止鼠标视角控制
       gameOver=true;health=0;clearTimeout(lockHintTimer);lockHintTimer=0;attackTimer=0;resetImpact();hitStunTimer=0;hitRecoverTimer=0;knockback.set(0,0,0);
@@ -8108,13 +8314,14 @@ THREE.PointerLockControls=PointerLockControls;
     function resetGame(){
       if(!player)return;
       stamina=100;health=HEALTH_RULES.max;gameOver=false;deathAnimationFinished=false;clearTimeout(deathFallbackTimer);deathFallbackTimer=0;document.getElementById('gameOver').classList.remove('show');
+      resetHair();
       attackTimer=0;attackName=null;attackAction=null;attackDuration=0;lastAttackName=null;resetImpact();hitStunTimer=0;hitRecoverTimer=0;knockback.set(0,0,0);shakeAmount=0;updateAdrenaline(0,false);
       controls.enabled=true;lastMoveSpeed=0;clearTimeout(lockHintTimer);lockHintTimer=0;document.body.classList.remove('is-dead','death-running');document.getElementById('lockHint').style.opacity='';player.speedTrail.group.visible=false;
       scanProgress=0;scanBlocked=false;staminaUICache.key='';staminaUICache.healthKey='';staminaUICache.warning=null;
       Object.values(player.actions).forEach(action=>action.stop());player.mixer.setTime(0);
       player.currentAction=player.actions.idle;player.currentAnimation='idle';player.currentAction.reset().setEffectiveWeight(1).play();
       viewMode='third';setPlayerModelVisible(true);viewModeLabel.textContent='第三人称';resetPlayer();setMotionLabel('idle');updateStaminaUI();
-      setState(STATE.ROAM);hideBoss();syncStateUI(); // 无论此前在剧情、刷脸还是战斗，都强制回到漫游界面
+      setState(STATE.ROAM);hideBoss();syncStateUI();resetBattleTimer();resetBattleScore(); // 无论此前在剧情、刷脸还是战斗，都强制回到漫游界面
     }
     function restartGame(){if(!player)return;resetGame();}
     function systemState(){return {state:gameState,scanProgress,stamina,health:+health.toFixed(2),attacking:+attackTimer.toFixed(3),attackName,hitStun:+hitStunTimer.toFixed(3),gameOver,deathAnimationFinished,stage:staminaStage(),currentAnimation:player.currentAnimation,boss:bossState()};}
@@ -8128,12 +8335,56 @@ THREE.PointerLockControls=PointerLockControls;
     const scanSectors=[];   // 各终端的地面判定扇形，用于高亮当前可刷脸的机器
     let gameState=STATE.ROAM,scanProgress=0,scanBlocked=false;
     const roamHint=document.getElementById('roamHint'),scanPanel=document.getElementById('scanPanel'),scanFill=document.getElementById('scanFill'),scanSub=document.getElementById('scanSub'),storyOverlay=document.getElementById('storyOverlay');
+    // ===== 追逐计时与计分 =====
+    // 计时只在 BATTLE 状态推进：进入战斗时起表，离开或淘汰时停表并把已用时长落到 battleElapsedMs。
+    // 分数来源有两种——每撑满一个区间记一次分，以及成功躲过一次冲刺记一次分；scoreIntervals
+    // 记录已经结算过几个区间，避免重复加分。
+    const battleTimer=document.getElementById('battleTimer'),battleTimerValue=document.getElementById('battleTimerValue'),battleScore=document.getElementById('battleScore'),battleScoreValue=document.getElementById('battleScoreValue'),battleScorePulse=document.getElementById('battleScorePulse'),finalScore=document.getElementById('finalScore');
+    let battleStartedAt=0,battleElapsedMs=0,battleRunning=false,lastTimerText='00:00',battleTimerInterval=0;
+    let score=0,scoreIntervals=0;
+    function formatScore(value){return String(Math.max(0,Math.floor(value))).padStart(3,'0');}
+    function awardScore(amount){
+      if(!amount||gameOver)return;
+      score+=amount;
+      if(battleScoreValue)battleScoreValue.textContent=formatScore(score);
+      if(battleScorePulse){battleScorePulse.textContent='+'+amount;battleScorePulse.classList.remove('show');void battleScorePulse.offsetWidth;battleScorePulse.classList.add('show');}
+    }
+    function awardBattleTimeBonus(){
+      const ms=battleRunning?performance.now()-battleStartedAt:battleElapsedMs;
+      const intervals=Math.floor(ms/SCORE_RULES.intervalMs);
+      if(intervals>scoreIntervals){const gained=intervals-scoreIntervals;scoreIntervals=intervals;awardScore(gained*SCORE_RULES.intervalPoints);}
+    }
+    function updateBattleTimer(){
+      awardBattleTimeBonus();
+      const ms=battleRunning?performance.now()-battleStartedAt:battleElapsedMs;
+      const total=Math.floor(ms/1000),minutes=Math.floor(total/60),seconds=total%60;
+      const text=String(minutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0');
+      if(text!==lastTimerText){lastTimerText=text;if(battleTimerValue)battleTimerValue.textContent=text;}
+    }
+    function startBattleTimer(){
+      clearInterval(battleTimerInterval);battleTimerInterval=setInterval(updateBattleTimer,100);
+      battleElapsedMs=0;battleStartedAt=performance.now();battleRunning=true;updateBattleTimer();
+    }
+    function stopBattleTimer(){
+      clearInterval(battleTimerInterval);battleTimerInterval=0;
+      if(battleRunning){battleElapsedMs=performance.now()-battleStartedAt;battleStartedAt=0;battleRunning=false;}updateBattleTimer();
+    }
+    function resetBattleTimer(){
+      clearInterval(battleTimerInterval);battleTimerInterval=0;
+      battleStartedAt=0;battleElapsedMs=0;battleRunning=false;lastTimerText='00:00';if(battleTimerValue)battleTimerValue.textContent='00:00';
+    }
+    function resetBattleScore(){
+      score=0;scoreIntervals=0;
+      if(battleScoreValue)battleScoreValue.textContent=formatScore(score);
+      if(battleScorePulse){battleScorePulse.textContent='';battleScorePulse.classList.remove('show');}
+      if(finalScore)finalScore.textContent=formatScore(score);
+    }
     function setState(next){
       if(!Object.values(STATE).includes(next)){console.warn('[state] 未知状态：'+next);return;}
       if(gameState===next)return;
       gameState=next;
       if(next!==STATE.SCANNING){scanProgress=0;scanBlocked=false;}
-      if(next===STATE.BATTLE)showBoss();else hideBoss();
+      if(next===STATE.BATTLE){startBattleTimer();showBoss();}else{stopBattleTimer();hideBoss();}
       syncStateUI();
     }
     function syncStateUI(){
@@ -8141,6 +8392,8 @@ THREE.PointerLockControls=PointerLockControls;
       if(roamHint)roamHint.hidden=gameState!==STATE.ROAM;
       if(scanPanel)scanPanel.hidden=gameState!==STATE.SCANNING;
       if(storyOverlay)storyOverlay.hidden=gameState!==STATE.STORY;
+      if(battleTimer)battleTimer.hidden=gameState!==STATE.BATTLE;
+      if(battleScore)battleScore.hidden=gameState!==STATE.BATTLE;
       updateScanUI();
     }
     function updateScanUI(){
@@ -8352,6 +8605,7 @@ THREE.PointerLockControls=PointerLockControls;
       beginFrameShake();
       if(player){updatePlayer(dt,rawDt);if(lobbyActive)updateLobbyCamera(dt);else{updateFollowCamera(dt);updateFaceScan(dt);}updateSunShadow();}
       updateBoss(dt);
+      updateHairPickup(dt);
       if(player&&boss)updateAdrenaline(Math.hypot(player.root.position.x-boss.root.position.x,player.root.position.z-boss.root.position.z),gameState===STATE.BATTLE&&!gameOver&&boss.root.visible,bossAiState===BOSS_STATE.EXHAUSTED?.25:1);
       endFrameShake(rawDt);
       renderer.render(scene,camera);
@@ -8392,11 +8646,12 @@ THREE.PointerLockControls=PointerLockControls;
         const assets=await loadAllAssets('加载人物与对手模型');
         player=createPlayer(assets);
         boss=createBoss(assets);
+        hairProp=createHairPickup(assets);
         assets.clear(); // 释放动作文件的骨架场景，只保留已绑定的剪辑
         progress(98,'校准正午色调与第三人称视角');await nextFrame();createSky();createLighting();enableShadows();resetPlayer();
         progress(99,'预热对手材质与贴图');await nextFrame();warmUpBoss();
         progress(100,'场景就绪');await nextFrame();animate();
-        window.stadium={ready:true,scene,camera,renderer,controls,components,config:CONFIG,colliders,collisionAt:collidesAt,player,playerState,systemState,debugSetStamina,debugSetHealth,healthRules:HEALTH_RULES,resetGame,resetPlayer,setCameraPose,toggleView,tryJump,boss,bossState,states:STATE,state:()=>gameState,setState,faceTerminals,scanRules:SCAN_RULES,assetReport,assetConfig:ASSET_CONFIG,bossAI:BOSS_AI,bossStates:BOSS_STATE,setBossState,placeBoss,playerAttack:PLAYER_ATTACK,playerHit:PLAYER_HIT,startPlayerAttack,applyPlayerHit,playSfx,sfxNames:Object.keys(SFX_SYNTH),addShake,resetBossAI,triggerDeath,scanCandidate,showBoss,hideBoss,updateAdrenaline,teleport:(x,z)=>{player.root.position.set(x,groundHeightAt(x,z),z);player.planarVelocity.set(0,0,0);player.verticalVelocity=0;player.grounded=true;player.jumpType=null;resetCamera();},enterLobby,leaveLobby,lobbyActive:()=>lobbyActive,version:'7.1'};
+        window.stadium={ready:true,scene,camera,renderer,controls,components,config:CONFIG,colliders,collisionAt:collidesAt,player,playerState,systemState,debugSetStamina,debugSetHealth,healthRules:HEALTH_RULES,resetGame,resetPlayer,setCameraPose,toggleView,tryJump,boss,bossState,states:STATE,state:()=>gameState,setState,faceTerminals,scanRules:SCAN_RULES,assetReport,assetConfig:ASSET_CONFIG,bossAI:BOSS_AI,bossStates:BOSS_STATE,setBossState,placeBoss,playerAttack:PLAYER_ATTACK,playerHit:PLAYER_HIT,startPlayerAttack,applyPlayerHit,playSfx,sfxNames:Object.keys(SFX_SYNTH),addShake,resetBossAI,triggerDeath,scanCandidate,showBoss,hideBoss,updateAdrenaline,teleport:(x,z)=>{player.root.position.set(x,groundHeightAt(x,z),z);player.planarVelocity.set(0,0,0);player.verticalVelocity=0;player.grounded=true;player.jumpType=null;resetCamera();},enterLobby,leaveLobby,lobbyActive:()=>lobbyActive,hairState,debugDropHair:()=>dropPlayerHair(Math.max(1,hairHealAmount||HEALTH_RULES.bossRamMin)),debugPickHair:pickupPlayerHair,hairRules:HAIR_RULES,version:'7.2'};
         syncStateUI();
         enterLobby(); // 场景就绪后先停在大厅，点「开始游戏」才交还控制权
         loading.classList.add('done');
