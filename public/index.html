@@ -235,7 +235,7 @@
     .touch-actions button.primary.held{background:rgba(195,75,53,.46)}
     /* 开关型按钮处于开启态时常亮，与按住型按钮的瞬时反馈区分开 */
     .touch-actions button.on{background:rgba(241,236,223,.2);border-color:rgba(241,236,223,.62);color:#fff}
-    /* 条件不满足时（掉发 / 隐身期间不能换肤）置灰，点击仍会触发但不生效 */
+    /* 分块模型尚未就绪时置灰，点击仍会触发但不生效 */
     .touch-actions button.locked{opacity:.4}
 
     /* 触屏下体力/生命条收到底部中间，避开摇杆与动作组；底部留出签名位置 */
@@ -7017,7 +7017,7 @@ THREE.PointerLockControls=PointerLockControls;
       const trackMat = material(0x355f7a,.94,0,{map:trackTex});
       const track = new THREE.Mesh(new THREE.ShapeGeometry(shape,72),trackMat);
       track.rotation.x = -Math.PI/2; track.position.y = .012; group.add(track);
-      const laneMat = material(0xdbe6e8,.86,{transparent:true,opacity:.8}); // 3 厘米贴地窄带：可受光、可接收阴影，影子里不会冒出亮线
+      const laneMat = material(0xdbe6e8,.86,0,{transparent:true,opacity:.8}); // 3 厘米贴地窄带：可受光、可接收阴影，影子里不会冒出亮线
       for(let i=0;i<=t.lanes;i++) groundRibbon(group,capsulePoints(t.innerRadius+i*t.laneWidth,.056),.03,laneMat,true);
       // 内外道牙采用柔和浅色，避免夜间出现刺眼的纯白边线。
       const innerCurb = material(0xa9b9b7,.78);
@@ -7383,10 +7383,11 @@ THREE.PointerLockControls=PointerLockControls;
       applyShadowQuality(sunLight.shadow.mapSize.x/2);
     }
     // 受光网格统一接收阴影；只有不透明且有厚度的实体才投影（地面、草坪条、白线这类薄片，以及超大块的地面底板不投影，省阴影通道开销）。
-    function enableShadows(){
+    // root 默认整张场景；场景建立之后才创建的物体（玩家分块模型、Boss）要各自补调一次，否则永远不会投影 / 接收阴影。
+    function enableShadows(root=scene){
       const bounds=new THREE.Box3();
-      scene.updateMatrixWorld(true);
-      scene.traverse(object=>{
+      root.updateWorldMatrix(true,true);
+      root.traverse(object=>{
         if(!object.isMesh)return;
         const mats=Array.isArray(object.material)?object.material:[object.material];
         const lit=mats.length>0&&mats.every(mat=>mat&&mat.isMeshStandardMaterial===true);
@@ -7598,7 +7599,7 @@ THREE.PointerLockControls=PointerLockControls;
         geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute(skinWeights,4));
         const mesh=new THREE.SkinnedMesh(geometry,defaultMaterial);
         mesh.name='PlayerPart_'+entry.name;
-        mesh.castShadow=false;mesh.receiveShadow=false;mesh.frustumCulled=false;
+        mesh.frustumCulled=false; // 投影 / 接收阴影不在这里写死，由 attachPlayerParts 里的 enableShadows 按场景统一策略设定
         mesh.bind(playerMesh.skeleton,playerMesh.bindMatrix);
         mesh.normalizeSkinWeights();
         group.add(mesh);parts.set(entry.name,mesh);
@@ -7672,6 +7673,7 @@ THREE.PointerLockControls=PointerLockControls;
       parts.group.scale.copy(player.playerMesh.scale);
       player.playerMesh.parent.add(parts.group);
       player.partsModel=parts;
+      enableShadows(parts.group); // 分块模型晚于场景建立：单独纳入阴影策略，换肤 / 掉发 / 隐身后脚下才有影子
       syncPlayerAppearance();
     }
 
@@ -7705,7 +7707,7 @@ THREE.PointerLockControls=PointerLockControls;
     }
     // ===== 外观状态：形态（完整 / 掉发 / 隐身）与皮肤是两个独立维度 =====
     // 完整且默认皮肤时用原模型（带 UV 与碳纤维凹凸贴图）；其余情况一律走分块模型：
-    // 掉发隐藏 part_1、隐身隐藏 part_4，材质按当前皮肤选。换肤只在完整形态下开放。
+    // 掉发隐藏 part_1、隐身隐藏 part_4，材质按当前皮肤选。换肤随时可用，材质同步写到全部分块（含当前隐藏的部位）。
     // 底部提示栏的 Y / P 两个条目常驻显示，按当前状态常亮或置灰，与触屏按钮语义一致。
     const cloakHint=document.getElementById('cloakHint'),skinHint=document.getElementById('skinHint');
     function syncAppearanceHints(){
@@ -7713,7 +7715,7 @@ THREE.PointerLockControls=PointerLockControls;
       if(cloakHint)cloakHint.classList.toggle('on',player.invisible);
       if(skinHint){
         skinHint.classList.toggle('on',player.skin===PLAYER_SKIN.COLOR);
-        skinHint.classList.toggle('locked',!player.hasHair||player.invisible);
+        skinHint.classList.toggle('locked',!player.partsModel); // 仅分块模型未就绪时置灰（此时按键无效果）
       }
     }
     // touchAppearanceSync 由触屏控件初始化时登记，用于同步开关按钮的常亮 / 置灰状态。
@@ -7731,9 +7733,9 @@ THREE.PointerLockControls=PointerLockControls;
           if(name===PLAYER_PARTS.hair)mesh.visible=player.hasHair;
           else if(name===PLAYER_PARTS.body)mesh.visible=!player.invisible;
         });
-        parts.group.visible=third&&!useOriginal;
+        parts.group.visible=!useOriginal; // 与原模型同一套处理：第一人称靠下方关闭颜色/深度写入来隐藏，保持可见才能投影
       }
-      if(player.playerMesh)player.playerMesh.visible=third&&useOriginal;
+      if(player.playerMesh)player.playerMesh.visible=useOriginal; // 不带 third：第一人称靠下面关闭颜色/深度写入来隐藏，模型保持可见才能继续投影
       // 第一人称不直接隐藏模型（阴影通道会跳过不可见物体，脚下就没有影子）：
       // 关掉颜色与深度写入，模型仍参与阴影投射。
       player.model.traverse(object=>{
@@ -7760,11 +7762,11 @@ THREE.PointerLockControls=PointerLockControls;
       if(!player.partsModel){console.warn('[skin] 分块模型尚未就绪，隐身暂不可用');return;}
       setPlayerInvisible(!player.invisible);
     }
-    // 换肤：仅在完整形态下开放，掉发或隐身期间锁定。
+    // 换肤：随时可用，不受掉发 / 隐身限制。皮肤与形态是两个独立维度——
+    // 材质会同步写到全部分块（包括当前隐藏的头发 / 身体），所以隐身或掉发期间选好的皮肤，恢复后直接生效。
     function togglePlayerSkin(){
       if(!player||gameOver)return;
       if(!player.partsModel){console.warn('[skin] 分块模型尚未就绪，换肤暂不可用');return;}
-      if(!player.hasHair||player.invisible){console.warn('[skin] 掉发或隐身期间不能换肤');return;}
       player.skin=player.skin===PLAYER_SKIN.COLOR?PLAYER_SKIN.DEFAULT:PLAYER_SKIN.COLOR;
       syncPlayerAppearance();
     }
@@ -7836,6 +7838,7 @@ THREE.PointerLockControls=PointerLockControls;
       const ringMaterial=new THREE.MeshBasicMaterial({color:0xd81e12,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide});
       const ring=new THREE.Mesh(new THREE.RingGeometry(.9,1.0,56),ringMaterial);ring.rotation.x=-Math.PI/2;ring.position.y=.02;ring.visible=false;root.add(ring);
       addComponent('Boss',root);
+      enableShadows(root); // Boss 晚于场景建立：单独纳入阴影策略，否则既不投影也不接收阴影
       return {root,model,mixer,actions,currentAction:idle,currentAnimation:idle?idle.getClip().name:null,aura,ring,ringMaterial,bodyMaterials,glow:0,modelBaseY:model.position.y,modelBaseZ:model.position.z};
     }
     function playBossAnimation(name){
@@ -8965,7 +8968,7 @@ THREE.PointerLockControls=PointerLockControls;
       hold(document.getElementById('touchPunch'),()=>{if(lobbyActive)return;startPlayerAttack();});
       hold(document.getElementById('touchView'),()=>{if(lobbyActive)return;toggleView();});
       hold(document.getElementById('touchSprint'),()=>{if(!lobbyActive)keys.ShiftLeft=true;},()=>{keys.ShiftLeft=false;});
-      // 开关型按钮：隐身随时可切；换肤只在完整形态下可用，按钮按当前状态常亮或置灰
+      // 开关型按钮：隐身与换肤都随时可切，按钮按当前状态常亮；换肤仅在分块模型未就绪时置灰
       const touchSkin=document.getElementById('touchSkin'),touchCloak=document.getElementById('touchCloak');
       hold(touchCloak,()=>togglePlayerInvisible());
       hold(touchSkin,()=>togglePlayerSkin());
@@ -8975,7 +8978,7 @@ THREE.PointerLockControls=PointerLockControls;
         if(!player)return;
         touchCloak.classList.toggle('on',player.invisible);
         touchSkin.classList.toggle('on',player.skin===PLAYER_SKIN.COLOR);
-        touchSkin.classList.toggle('locked',!player.hasHair||player.invisible);
+        touchSkin.classList.toggle('locked',!player.partsModel);
       };
       touchAppearanceSync();
 
