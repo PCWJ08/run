@@ -72,6 +72,10 @@
     .help{display:flex;align-items:center;flex-wrap:wrap;gap:7px 14px;font-size:10px;line-height:1.2;letter-spacing:.03em;color:var(--faint)}
     .help span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
     .help b{font-weight:500;color:rgba(241,236,223,.86)}
+    /* 开关型按键提示：开启时常亮，条件不满足时置灰（与触屏按钮同一套语义） */
+    .help span.on{color:rgba(241,236,223,.92)}
+    .help span.on b{color:var(--paper)}
+    .help span.locked{opacity:.4}
     .motion-state{display:none}
 
     .vitals{display:flex;flex-direction:column;gap:7px;width:min(310px,42vw);min-width:200px;flex:0 0 auto}
@@ -352,6 +356,8 @@
         <span><b>空格</b> 跳跃</span>
         <span><b>左键</b> 出拳</span>
         <span><b>V</b> 视角</span>
+        <span id="cloakHint"><b>Y</b> 隐身</span>
+        <span id="skinHint"><b>P</b> 换肤</span>
         <div class="motion-state" id="motionState"><i></i>静止</div>
       </div>
       <div class="vitals">
@@ -7568,9 +7574,11 @@ THREE.PointerLockControls=PointerLockControls;
       const defaultMaterial=new THREE.MeshStandardMaterial({color:0x30363a,roughness:.58,metalness:.58,envMap:reflection,envMapIntensity:.85});
       defaultMaterial.name='PlayerPartsDefaultMaterial';
       const grid=buildSkinTransferGrid(playerGeometry);
-      // 蒙皮权重走访问器读取：量化压缩后 WEIGHTS_0 会变成归一化整数，直接读 .array 拿到的是原始整数。
+      // 蒙皮权重必须走访问器读取：量化压缩后 WEIGHTS_0 变成归一化整数，直接读 .array 拿到的是原始整数。
+      // 用 getX/getY/getZ/getW 而不是 getComponent——量化后的文件是交错布局，
+      // 交错属性没有 getComponent，两种属性类型都支持的是前者。
       const playerSkinIndex=playerGeometry.attributes.skinIndex,playerSkinWeight=playerGeometry.attributes.skinWeight;
-      const readJoint=(attr,index,component)=>attr.getComponent(index,component);
+      const readJoint=(attr,index,component)=>component===0?attr.getX(index):component===1?attr.getY(index):component===2?attr.getZ(index):attr.getW(index);
       const group=new THREE.Group();group.name='PlayerParts';group.visible=false;
       const parts=new Map();
       geometries.forEach(entry=>{
@@ -7698,6 +7706,16 @@ THREE.PointerLockControls=PointerLockControls;
     // ===== 外观状态：形态（完整 / 掉发 / 隐身）与皮肤是两个独立维度 =====
     // 完整且默认皮肤时用原模型（带 UV 与碳纤维凹凸贴图）；其余情况一律走分块模型：
     // 掉发隐藏 part_1、隐身隐藏 part_4，材质按当前皮肤选。换肤只在完整形态下开放。
+    // 底部提示栏的 Y / P 两个条目常驻显示，按当前状态常亮或置灰，与触屏按钮语义一致。
+    const cloakHint=document.getElementById('cloakHint'),skinHint=document.getElementById('skinHint');
+    function syncAppearanceHints(){
+      if(!player)return;
+      if(cloakHint)cloakHint.classList.toggle('on',player.invisible);
+      if(skinHint){
+        skinHint.classList.toggle('on',player.skin===PLAYER_SKIN.COLOR);
+        skinHint.classList.toggle('locked',!player.hasHair||player.invisible);
+      }
+    }
     // touchAppearanceSync 由触屏控件初始化时登记，用于同步开关按钮的常亮 / 置灰状态。
     let touchAppearanceSync=null;
     function syncPlayerAppearance(){
@@ -7724,6 +7742,7 @@ THREE.PointerLockControls=PointerLockControls;
         mats.forEach(mat=>{mat.colorWrite=third;mat.depthWrite=third;});
       });
       if(touchAppearanceSync)touchAppearanceSync();
+      syncAppearanceHints();
     }
     function setPlayerHairVisible(visible){
       if(!player)return;
@@ -8433,7 +8452,22 @@ THREE.PointerLockControls=PointerLockControls;
     const faceTerminals=[]; // 由 createFaceRecognitionSystem 写入各终端的世界坐标
     const scanSectors=[];   // 各终端的地面判定扇形，用于高亮当前可刷脸的机器
     let gameState=STATE.ROAM,scanProgress=0,scanBlocked=false;
-    const roamHint=document.getElementById('roamHint'),scanPanel=document.getElementById('scanPanel'),scanFill=document.getElementById('scanFill'),scanSub=document.getElementById('scanSub'),storyOverlay=document.getElementById('storyOverlay');
+    // Boss 走延后批次加载，刷脸到进入战斗之间可能还没到位。
+    // battlePending 记住「玩家已经确认开始、正在等 Boss」，延后批次就绪后自动补进战斗，
+    // 避免出现计时已起表但场上没有对手的空窗。
+    let battlePending=false;
+    const roamHint=document.getElementById('roamHint'),scanPanel=document.getElementById('scanPanel'),scanFill=document.getElementById('scanFill'),scanSub=document.getElementById('scanSub'),storyOverlay=document.getElementById('storyOverlay'),storyHint=document.getElementById('storyHint');
+    function syncStoryHint(){
+      if(!storyHint)return;
+      if(battlePending)storyHint.textContent='对手正在入场…';
+      else storyHint.textContent=isTouchDevice?'点击屏幕开始游戏':'按空格键开始游戏';
+    }
+    // 剧情小窗确认开始：Boss 已就绪就直接进战斗，否则先挂起等待。
+    function requestBattle(){
+      if(gameState!==STATE.STORY||battlePending)return;
+      if(boss){setState(STATE.BATTLE);return;}
+      battlePending=true;syncStoryHint();
+    }
     // ===== 追逐计时与计分 =====
     // 计时只在 BATTLE 状态推进：进入战斗时起表，离开或淘汰时停表并把已用时长落到 battleElapsedMs。
     // 分数来源有两种——每撑满一个区间记一次分，以及成功躲过一次冲刺记一次分；scoreIntervals
@@ -8482,7 +8516,8 @@ THREE.PointerLockControls=PointerLockControls;
       if(!Object.values(STATE).includes(next)){console.warn('[state] 未知状态：'+next);return;}
       if(gameState===next)return;
       gameState=next;
-      if(next!==STATE.SCANNING){scanProgress=0;scanBlocked=false;}
+      if(gameState!==STATE.SCANNING){scanProgress=0;scanBlocked=false;}
+      battlePending=false;
       if(next===STATE.BATTLE){startBattleTimer();showBoss();}else{stopBattleTimer();hideBoss();}
       syncStateUI();
     }
@@ -8493,6 +8528,7 @@ THREE.PointerLockControls=PointerLockControls;
       if(storyOverlay)storyOverlay.hidden=gameState!==STATE.STORY;
       if(battleTimer)battleTimer.hidden=gameState!==STATE.BATTLE;
       if(battleScore)battleScore.hidden=gameState!==STATE.BATTLE;
+      syncStoryHint();
       updateScanUI();
     }
     function updateScanUI(){
@@ -8746,8 +8782,13 @@ THREE.PointerLockControls=PointerLockControls;
         deferredAssetsReady=true;
         warmUpBoss();
         if(gameState===STATE.BATTLE)showBoss(); // 加载期间已经进入战斗：补一次入场
+        else if(battlePending){                // 玩家已确认开始、正在等 Boss：现在放行
+          battlePending=false;
+          if(gameState===STATE.STORY)setState(STATE.BATTLE);
+        }
       }catch(error){
         console.error(error);
+        battlePending=false;syncStoryHint(); // 撤销「对手正在入场」，提示恢复为正常文案
         // Boss 加载失败属于致命问题：给出明确提示而不是让玩家对着空场地
         loadLabel.textContent='对手模型加载失败';loadLabel.classList.add('load-error');
         if(loadDetail)loadDetail.textContent=error.message;
@@ -8810,7 +8851,7 @@ THREE.PointerLockControls=PointerLockControls;
       if(controlledKeys.includes(event.code)){keys[event.code]=true;event.preventDefault();}
       if(!event.repeat&&event.code==='Space'){
         event.preventDefault();
-        if(gameState===STATE.STORY)setState(STATE.BATTLE); // 剧情小窗：空格开始游戏（此时玩家仍可自由移动）
+        if(gameState===STATE.STORY)requestBattle(); // 剧情小窗：空格开始游戏（此时玩家仍可自由移动）
         else tryJump();
       }
       if(!event.repeat&&event.code==='KeyV')toggleView();
@@ -8920,7 +8961,7 @@ THREE.PointerLockControls=PointerLockControls;
       touchLook.addEventListener('touchend',lookEnd,{passive:false});
       touchLook.addEventListener('touchcancel',lookEnd,{passive:false});
 
-      hold(document.getElementById('touchJump'),()=>{if(lobbyActive)return;if(gameState===STATE.STORY)setState(STATE.BATTLE);else tryJump();});
+      hold(document.getElementById('touchJump'),()=>{if(lobbyActive)return;if(gameState===STATE.STORY)requestBattle();else tryJump();});
       hold(document.getElementById('touchPunch'),()=>{if(lobbyActive)return;startPlayerAttack();});
       hold(document.getElementById('touchView'),()=>{if(lobbyActive)return;toggleView();});
       hold(document.getElementById('touchSprint'),()=>{if(!lobbyActive)keys.ShiftLeft=true;},()=>{keys.ShiftLeft=false;});
@@ -8950,8 +8991,7 @@ THREE.PointerLockControls=PointerLockControls;
       if(lobbyMeta)lobbyMeta.innerHTML='<span>单人追逃</span><span>触屏端</span>';
       const lobbyHint=document.querySelector('.lobby-hint');
       if(lobbyHint)lobbyHint.textContent='点击按钮开始';
-      const storyHint=document.getElementById('storyHint');
-      if(storyHint)storyHint.textContent='点击屏幕开始游戏';
+      syncStoryHint(); // 剧情提示文案由 syncStoryHint 统一维护（触屏 / 键鼠 / 等待 Boss 三种）
       addEventListener('blur',resetTouchInput);
     }
     if(isTouchDevice)initTouchControls();
@@ -8959,7 +8999,7 @@ THREE.PointerLockControls=PointerLockControls;
     addEventListener('touchstart',()=>{if(!touchControlsReady)initTouchControls();},{passive:true,once:true});
 
     // 剧情面板整屏可点：触屏没有空格键，点任意位置推进
-    document.getElementById('storyOverlay').addEventListener('click',()=>{if(gameState===STATE.STORY)setState(STATE.BATTLE);});
+    document.getElementById('storyOverlay').addEventListener('click',()=>{if(gameState===STATE.STORY)requestBattle();});
 
     // ===== 竖屏检测与全屏 =====
     // 竖屏判定按实际视口宽高比走 JS，不依赖 orientation 媒体查询：
