@@ -213,23 +213,30 @@
 
     .touch-look{position:fixed;z-index:4;top:34px;right:0;bottom:0;width:56%;pointer-events:auto;touch-action:none}
 
-    /* 动作组：主操作「出拳」占据右下两行（拇指热区），辅助键沿左侧纵向排开 */
+    /* 动作组：三列三行。主操作「出拳」占据右下 2×2（拇指热区），
+       顶排是三个开关型按钮（换肤 / 隐身 / 视角），左列是按住型按钮（加速 / 跳） */
     .touch-actions{position:fixed;z-index:6;right:max(22px,env(safe-area-inset-right));bottom:max(26px,env(safe-area-inset-bottom));
-      display:grid;grid-template-columns:repeat(2,74px);grid-template-rows:repeat(3,60px);gap:12px;pointer-events:none}
+      display:grid;grid-template-columns:repeat(3,66px);grid-template-rows:repeat(3,56px);gap:10px;pointer-events:none}
     .touch-actions button{appearance:none;border:1px solid var(--line);background:rgba(17,18,14,.62);color:var(--paper);
-      font:500 11px/1 var(--font);letter-spacing:.14em;height:60px;pointer-events:auto;touch-action:none;
+      font:500 11px/1 var(--font);letter-spacing:.12em;height:56px;pointer-events:auto;touch-action:none;
       -webkit-tap-highlight-color:transparent;transition:background .12s,border-color .12s}
-    #touchView{grid-column:2;grid-row:1}
+    #touchSkin{grid-column:1;grid-row:1}
+    #touchCloak{grid-column:2;grid-row:1}
+    #touchView{grid-column:3;grid-row:1}
     #touchSprint{grid-column:1;grid-row:2}
     #touchJump{grid-column:1;grid-row:3}
-    .touch-actions button.primary{grid-column:2;grid-row:2/span 2;height:auto;background:rgba(195,75,53,.24);border-color:rgba(195,75,53,.6);
+    .touch-actions button.primary{grid-column:2/span 2;grid-row:2/span 2;height:auto;background:rgba(195,75,53,.24);border-color:rgba(195,75,53,.6);
       font-size:13px;letter-spacing:.2em}
     .touch-actions button.held{background:rgba(241,236,223,.24);border-color:rgba(241,236,223,.7)}
     .touch-actions button.primary.held{background:rgba(195,75,53,.46)}
+    /* 开关型按钮处于开启态时常亮，与按住型按钮的瞬时反馈区分开 */
+    .touch-actions button.on{background:rgba(241,236,223,.2);border-color:rgba(241,236,223,.62);color:#fff}
+    /* 条件不满足时（掉发 / 隐身期间不能换肤）置灰，点击仍会触发但不生效 */
+    .touch-actions button.locked{opacity:.4}
 
     /* 触屏下体力/生命条收到底部中间，避开摇杆与动作组；底部留出签名位置 */
-    body.touch .bottom-bar{left:172px;right:186px;bottom:0;background:none;border-top:0;justify-content:center;padding:0 0 20px}
-    body.touch .vitals{width:min(300px,38vw);min-width:0}
+    body.touch .bottom-bar{left:172px;right:258px;bottom:0;background:none;border-top:0;justify-content:center;padding:0 0 20px}
+    body.touch .vitals{width:min(300px,34vw);min-width:0}
     /* 「隐藏界面」依赖键盘 H 键，触屏下无法恢复，隐藏该入口避免误触 */
     body.touch #hideBtn{display:none}
 
@@ -277,6 +284,8 @@
       .story-hint{left:24px;bottom:9vh}
       .load-brand{left:22px;top:22px}.loader{width:84vw}.loading-screen{padding:0 22px 15vh}.loader-foot{right:22px;bottom:18px}
       .lobby-top{padding:18px 20px 0}
+      /* 全屏开关固定在右上角，大厅的副标题让出它的位置，避免窄屏下互相遮挡 */
+      .lobby-meta{padding-right:34px}
       .lobby-brand h2{font-size:16px}.lobby-brand p{display:none}
       .lobby-bottom{flex-direction:column;align-items:stretch;gap:22px;padding:0 20px 22px}
       .lobby-info{max-width:none}
@@ -375,6 +384,8 @@
           <div><dt>空格</dt><dd>跳跃</dd></div>
           <div><dt>左键</dt><dd>出拳</dd></div>
           <div><dt>V</dt><dd>切换视角</dd></div>
+          <div><dt>Y</dt><dd>隐身</dd></div>
+          <div><dt>P</dt><dd>换肤</dd></div>
           <div><dt>R</dt><dd>重开</dd></div>
         </dl>
       </div>
@@ -393,6 +404,8 @@
     <div class="touch-stick" id="touchStick"><i id="touchKnob"></i></div>
     <div class="touch-look" id="touchLook"></div>
     <div class="touch-actions">
+      <button type="button" id="touchSkin">换肤</button>
+      <button type="button" id="touchCloak">隐身</button>
       <button type="button" id="touchView">视角</button>
       <button type="button" id="touchSprint">加速</button>
       <button type="button" id="touchJump">跳</button>
@@ -6677,12 +6690,14 @@ THREE.PointerLockControls=PointerLockControls;
   (() => {
     'use strict';
     // ===== 外部资产：模型与动作走相对路径加载，需通过 http(s) 访问（file:// 下浏览器会拦截 fetch） =====
+    // deferred：首屏不阻塞的资产。玩家分块模型只在掉发 / 隐身 / 换肤时才用到，
+    // Boss 要等刷脸进入战斗才登场，两者都放到场景就绪之后后台拉取。
     const ASSET_CONFIG=Object.freeze({
       root:'glb/',
       // 文件名一律小写 kebab-case：线上托管区分大小写而 Windows 本地不区分，
       // 混用大小写会出现「本地跑通、线上 404」。
-      player:{dir:'player/',model:'player.glb',files:['player.glb','neutral-idle.glb','strut-walking.glb','run-jump.glb','joyful-jump.glb','ninja-run.glb','orc-idle.glb','drunk-run.glb','death.glb','hit.glb','hook-punch.glb','punch-combo.glb','roundhouse-kick.glb','hair.glb','nohair.glb']},
-      boss:{dir:'boss/',model:'boss.glb',files:['boss.glb','idle.glb','cycle-sprint.glb','goofy-running.glb']}
+      player:{dir:'player/',model:'player.glb',files:['player.glb','neutral-idle.glb','strut-walking.glb','run-jump.glb','joyful-jump.glb','ninja-run.glb','orc-idle.glb','drunk-run.glb','death.glb','hit.glb','hook-punch.glb','punch-combo.glb','roundhouse-kick.glb','hair.glb'],deferred:['parts.glb']},
+      boss:{dir:'boss/',model:'boss.glb',files:['boss.glb','idle.glb','cycle-sprint.glb','goofy-running.glb'],deferred:true}
     });
     // 动作绑定表：keys 为归一化后的模糊匹配关键词（同时比对文件名与剪辑名），
     // pick 指定同一动作命中多个候选时的取舍规则。
@@ -6754,30 +6769,37 @@ THREE.PointerLockControls=PointerLockControls;
       return clips;
     }
     // 逐文件进度：GLTFLoader 的 onProgress 提供 loaded/total，汇总后按字节权重驱动进度条。
-    const assetProgress=new Map();
-    let assetRatioMax=0,assetProgressFrame=0;
-    const loadDetail=document.getElementById('loadDetail');
-    function reportAssetProgress(label){
-      if(assetProgressFrame)return;
-      assetProgressFrame=requestAnimationFrame(()=>{
-        assetProgressFrame=0;
-        let loaded=0,total=0,done=0;
-        for(const item of assetProgress.values()){loaded+=item.loaded;total+=Math.max(item.total,item.loaded);if(item.done)done++;}
-        const ratio=total>0?Math.min(1,loaded/total):0;
-        assetRatioMax=Math.max(assetRatioMax,ratio); // 只增不减，避免分母变大时进度条回退
-        progress(Math.round(ASSET_PROGRESS.start+(ASSET_PROGRESS.end-ASSET_PROGRESS.start)*assetRatioMax),label);
-        if(loadDetail)loadDetail.textContent=done>=assetProgress.size?'资源就绪':'正在读取模型与动作';
-      });
+    // silent 用于后台批次：只统计完成度，不触碰加载画面的进度条与文案（此时加载画面已收起）。
+    function createAssetProgressSet(start,end,silent){
+      const items=new Map();
+      let ratioMax=0,frame=0;
+      return {
+        items,
+        report(label){
+          if(silent||frame)return;
+          frame=requestAnimationFrame(()=>{
+            frame=0;
+            let loaded=0,total=0,done=0;
+            for(const item of items.values()){loaded+=item.loaded;total+=Math.max(item.total,item.loaded);if(item.done)done++;}
+            const ratio=total>0?Math.min(1,loaded/total):0;
+            ratioMax=Math.max(ratioMax,ratio); // 只增不减，避免分母变大时进度条回退
+            progress(Math.round(start+(end-start)*ratioMax),label);
+            if(loadDetail)loadDetail.textContent=done>=items.size?'资源就绪':'正在读取模型与动作';
+          });
+        }
+      };
     }
-    function loadAsset(loader,url,label,required){
-      assetProgress.set(url,{loaded:0,total:0,done:false});
+    const loadDetail=document.getElementById('loadDetail');
+    const assetProgress=createAssetProgressSet(ASSET_PROGRESS.start,ASSET_PROGRESS.end);
+    function loadAsset(loader,url,label,required,progressSet){
+      progressSet.items.set(url,{loaded:0,total:0,done:false});
       return new Promise((resolve,reject)=>{
         loader.load(url,
-          gltf=>{const item=assetProgress.get(url);item.done=true;item.loaded=Math.max(item.loaded,item.total);reportAssetProgress(label);resolve(gltf);},
-          event=>{const item=assetProgress.get(url);if(!item)return;if(event&&event.loaded)item.loaded=event.loaded;if(event&&event.total)item.total=event.total;reportAssetProgress(label);},
+          gltf=>{const item=progressSet.items.get(url);item.done=true;item.loaded=Math.max(item.loaded,item.total);progressSet.report(label);resolve(gltf);},
+          event=>{const item=progressSet.items.get(url);if(!item)return;if(event&&event.loaded)item.loaded=event.loaded;if(event&&event.total)item.total=event.total;progressSet.report(label);},
           error=>{
-            const item=assetProgress.get(url);if(item){item.done=true;item.loaded=Math.max(item.loaded,item.total);}
-            reportAssetProgress(label);
+            const item=progressSet.items.get(url);if(item){item.done=true;item.loaded=Math.max(item.loaded,item.total);}
+            progressSet.report(label);
             const message='资产加载失败：'+url;
             // file:// 下浏览器会直接拦截 fetch，给出与线上环境不同的排查方向
             const hint=location.protocol==='file:'?'（当前以 file:// 打开，浏览器会拦截模型读取；请改用本地静态服务器访问）':'（请确认 glb 目录完整、文件未被改名，并检查网络连接）';
@@ -6786,14 +6808,28 @@ THREE.PointerLockControls=PointerLockControls;
           });
       });
     }
-    async function loadAllAssets(label){
-      const loader=new THREE.GLTFLoader(),assets=new Map(),jobs=[];
+    // 资产分两批：首屏只拉玩家模型与动作；Boss 与玩家分块模型延后到场景就绪之后。
+    function collectAssetJobs(stage){
+      const jobs=[];
       for(const group of ['player','boss']){
         const config=ASSET_CONFIG[group];
-        for(const file of config.files)jobs.push({url:assetUrl(group,file),required:file===config.model});
+        if(stage==='deferred'){
+          if(config.deferred===true)config.files.forEach(file=>jobs.push({group,file,required:file===config.model}));
+          else(config.deferred||[]).forEach(file=>jobs.push({group,file,required:false}));
+        }else if(config.deferred!==true){
+          config.files.forEach(file=>jobs.push({group,file,required:file===config.model}));
+        }
       }
-      // 并行加载 + 进度回调；await Promise.all 保证所有模型就绪后才进入游戏。
-      await Promise.all(jobs.map(job=>loadAsset(loader,job.url,label,job.required).then(gltf=>{assets.set(job.url,gltf);if(gltf)assetReport.files.push(job.url);})));
+      return jobs;
+    }
+    async function loadAssetStage(stage,label,progressSet){
+      const loader=new THREE.GLTFLoader(),assets=new Map();
+      const jobs=collectAssetJobs(stage);
+      // 并行加载 + 进度回调；await Promise.all 保证本批全部就绪后才继续。
+      await Promise.all(jobs.map(job=>{
+        const url=assetUrl(job.group,job.file);
+        return loadAsset(loader,url,label,job.required,progressSet).then(gltf=>{if(gltf){assets.set(url,gltf);assetReport.files.push(url);}});
+      }));
       assetReport.files.sort();
       return assets;
     }
@@ -7479,39 +7515,66 @@ THREE.PointerLockControls=PointerLockControls;
         }
       };
     }
-    // nohair.glb 是玩家几何去掉头发（part_1）后的拆分导出，自带顶点色但没有蒙皮。
+    // parts.glb 是玩家几何按部位拆开的导出（part_0~part_4），自带顶点色但没有蒙皮。
     // 这里把它对齐到原模型包围盒，再用最近邻把原模型的蒙皮权重转移过来，绑到同一副骨架上，
-    // 这样掉发前后动作完全一致，只是头顶少了一块。
-    function createHairlessPlayer(assets,playerMesh,reflection){
-      const nohairAsset=assets.get(assetUrl('player','nohair.glb'));
-      if(!nohairAsset||!playerMesh)return null;
-      nohairAsset.scene.updateMatrixWorld(true);
+    // 于是各部位可以独立显隐（掉发隐藏 part_1、隐身隐藏 part_4），动作与原模型完全一致。
+    // 皮肤只换材质：默认皮肤沿用原模型的碳黑配色，分块皮肤直接吃顶点色。
+    const PLAYER_PARTS=Object.freeze({hair:'part_1',body:'part_4'});
+    const PLAYER_SKIN=Object.freeze({DEFAULT:'default',COLOR:'color'});
+    function createPlayerParts(assets,playerMesh,reflection){
+      const partsAsset=assets.get(assetUrl('player','parts.glb'));
+      if(!partsAsset||!playerMesh)return null;
+      partsAsset.scene.updateMatrixWorld(true);
       const geometries=[];
-      nohairAsset.scene.traverse(object=>{
-        if(object.isMesh){
-          const geometry=object.geometry.clone();geometry.applyMatrix4(object.matrixWorld);
-          geometries.push(geometry);
+      partsAsset.scene.traverse(object=>{
+        if(!object.isMesh)return;
+        // 位置先反归一化成 Float32 再变换：量化压缩后 POSITION 是归一化整数，
+        // 直接 applyMatrix4 会把超出 [-1,1] 的结果写回整型数组而溢出。
+        const source=object.geometry,sourcePosition=source.attributes.position;
+        const positions=new Float32Array(sourcePosition.count*3);
+        for(let i=0;i<sourcePosition.count;i++){
+          positions[i*3]=sourcePosition.getX(i);positions[i*3+1]=sourcePosition.getY(i);positions[i*3+2]=sourcePosition.getZ(i);
         }
+        const geometry=new THREE.BufferGeometry();
+        geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
+        geometry.setIndex(source.index);
+        if(source.attributes.normal){
+          const sourceNormal=source.attributes.normal,normals=new Float32Array(sourceNormal.count*3);
+          for(let i=0;i<sourceNormal.count;i++){
+            normals[i*3]=sourceNormal.getX(i);normals[i*3+1]=sourceNormal.getY(i);normals[i*3+2]=sourceNormal.getZ(i);
+          }
+          geometry.setAttribute('normal',new THREE.BufferAttribute(normals,3));
+        }
+        if(source.attributes.color)geometry.setAttribute('color',source.attributes.color);
+        geometry.applyMatrix4(object.matrixWorld);
+        geometries.push({name:object.name,geometry});
       });
       if(!geometries.length)return null;
       const playerGeometry=playerMesh.geometry;playerGeometry.computeBoundingBox();
       const playerBox=playerGeometry.boundingBox.clone();
-      let nohairBox=new THREE.Box3();
-      geometries.forEach(geometry=>{geometry.computeBoundingBox();nohairBox.union(geometry.boundingBox);});
-      const playerSize=playerBox.getSize(new THREE.Vector3()),nohairSize=nohairBox.getSize(new THREE.Vector3());
-      const scale=playerSize.y/Math.max(.000001,nohairSize.y);
+      const partsBox=new THREE.Box3();
+      geometries.forEach(entry=>{entry.geometry.computeBoundingBox();partsBox.union(entry.geometry.boundingBox);});
+      const playerSize=playerBox.getSize(new THREE.Vector3()),partsSize=partsBox.getSize(new THREE.Vector3());
+      const scale=playerSize.y/Math.max(.000001,partsSize.y);
       const offset=new THREE.Vector3(
-        playerBox.min.x-nohairBox.min.x*scale,
-        playerBox.min.y-nohairBox.min.y*scale,
-        playerBox.min.z-nohairBox.min.z*scale
+        playerBox.min.x-partsBox.min.x*scale,
+        playerBox.min.y-partsBox.min.y*scale,
+        playerBox.min.z-partsBox.min.z*scale
       );
-      const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,metalness:.25,envMap:reflection,envMapIntensity:.55});
-      material.name='HairlessPlayerMaterial';
+      // 分块皮肤：每个部位一种顶点色，粗糙度略高以免金属反光盖掉色块。
+      const colorMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,metalness:.25,envMap:reflection,envMapIntensity:.55});
+      colorMaterial.name='PlayerPartsColorMaterial';
+      // 默认皮肤：与原模型同一套碳黑配色（无 UV，不能挂凹凸贴图）。
+      const defaultMaterial=new THREE.MeshStandardMaterial({color:0x30363a,roughness:.58,metalness:.58,envMap:reflection,envMapIntensity:.85});
+      defaultMaterial.name='PlayerPartsDefaultMaterial';
       const grid=buildSkinTransferGrid(playerGeometry);
-      const playerSkinIndices=playerGeometry.attributes.skinIndex.array,playerSkinWeights=playerGeometry.attributes.skinWeight.array;
-      const group=new THREE.Group();group.name='HairlessPlayerMeshes';group.visible=false;
-      geometries.forEach((sourceGeometry,index)=>{
-        const geometry=sourceGeometry.clone();
+      // 蒙皮权重走访问器读取：量化压缩后 WEIGHTS_0 会变成归一化整数，直接读 .array 拿到的是原始整数。
+      const playerSkinIndex=playerGeometry.attributes.skinIndex,playerSkinWeight=playerGeometry.attributes.skinWeight;
+      const readJoint=(attr,index,component)=>attr.getComponent(index,component);
+      const group=new THREE.Group();group.name='PlayerParts';group.visible=false;
+      const parts=new Map();
+      geometries.forEach(entry=>{
+        const geometry=entry.geometry;
         const positions=geometry.attributes.position;
         for(let i=0;i<positions.count;i++)positions.setXYZ(i,positions.getX(i)*scale+offset.x,positions.getY(i)*scale+offset.y,positions.getZ(i)*scale+offset.z);
         positions.needsUpdate=true;
@@ -7519,20 +7582,20 @@ THREE.PointerLockControls=PointerLockControls;
         for(let i=0;i<positions.count;i++){
           const nearest=grid.nearest(positions.getX(i),positions.getY(i),positions.getZ(i));
           for(let k=0;k<4;k++){
-            skinIndices[i*4+k]=playerSkinIndices[nearest*4+k];
-            skinWeights[i*4+k]=playerSkinWeights[nearest*4+k];
+            skinIndices[i*4+k]=readJoint(playerSkinIndex,nearest,k);
+            skinWeights[i*4+k]=readJoint(playerSkinWeight,nearest,k);
           }
         }
         geometry.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(skinIndices,4));
         geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute(skinWeights,4));
-        const mesh=new THREE.SkinnedMesh(geometry,material);
-        mesh.name='HairlessPlayerMesh_'+index;
+        const mesh=new THREE.SkinnedMesh(geometry,defaultMaterial);
+        mesh.name='PlayerPart_'+entry.name;
         mesh.castShadow=false;mesh.receiveShadow=false;mesh.frustumCulled=false;
         mesh.bind(playerMesh.skeleton,playerMesh.bindMatrix);
         mesh.normalizeSkinWeights();
-        group.add(mesh);
+        group.add(mesh);parts.set(entry.name,mesh);
       });
-      return group;
+      return {group,parts,colorMaterial,defaultMaterial};
     }
     function createPlayer(assets){
       const modelAsset=assets.get(assetUrl('player',ASSET_CONFIG.player.model));
@@ -7588,19 +7651,20 @@ THREE.PointerLockControls=PointerLockControls;
       const footShadows=footBones.map(()=>contactShadow(shadowGroup,0,0,.54,.38,.45,.014));
       root.position.set(PLAYER_CONFIG.spawn[0],.014,PLAYER_CONFIG.spawn[1]);
       let playerMesh=null;model.traverse(object=>{if(object.isSkinnedMesh)playerMesh=object;});
-      let hairlessModel=null;
-      if(playerMesh){
-        hairlessModel=createHairlessPlayer(assets,playerMesh,reflection);
-        if(hairlessModel){
-          hairlessModel.position.copy(playerMesh.position);
-          hairlessModel.quaternion.copy(playerMesh.quaternion);
-          hairlessModel.scale.copy(playerMesh.scale);
-          hairlessModel.visible=false;
-          playerMesh.parent.add(hairlessModel);
-        }
-      }
       addComponent('Player',root);const speedTrail=createSpeedTrail();
-      return {root,visual,model,mixer,actions,currentAction:actions.idle,speedTrail,footBones,toeBones,footShadows,playerMesh,hairlessModel,hasHair:true,currentAnimation:'idle',jumpType:null,bobPhase:0,bobStrength:0,planarVelocity:new THREE.Vector3(),verticalVelocity:0,grounded:true,height:PLAYER_CONFIG.height,footOffset:model.position.y};
+      return {root,visual,model,mixer,actions,currentAction:actions.idle,speedTrail,footBones,toeBones,footShadows,playerMesh,reflection,partsModel:null,hasHair:true,invisible:false,skin:PLAYER_SKIN.DEFAULT,currentAnimation:'idle',jumpType:null,bobPhase:0,bobStrength:0,planarVelocity:new THREE.Vector3(),verticalVelocity:0,grounded:true,height:PLAYER_CONFIG.height,footOffset:model.position.y};
+    }
+    // 分块模型随延后批次到达后再挂到骨架上：首屏不必等它，掉发 / 隐身 / 换肤在此之前不生效。
+    function attachPlayerParts(assets){
+      if(!player||!player.playerMesh||player.partsModel)return;
+      const parts=createPlayerParts(assets,player.playerMesh,player.reflection);
+      if(!parts){console.warn('[skin] 缺少 parts.glb，掉发 / 隐身 / 换肤不可用');return;}
+      parts.group.position.copy(player.playerMesh.position);
+      parts.group.quaternion.copy(player.playerMesh.quaternion);
+      parts.group.scale.copy(player.playerMesh.scale);
+      player.playerMesh.parent.add(parts.group);
+      player.partsModel=parts;
+      syncPlayerAppearance();
     }
 
     // ===== 头发掉落：Boss 撞击后成为地板道具，3 秒后可走近捡回并回复当时扣掉的血量 =====
@@ -7631,12 +7695,61 @@ THREE.PointerLockControls=PointerLockControls;
       addComponent('HairPickup',group);
       return group;
     }
-    // 掉发只切换模型可见性：有发时显示原模型，无发时显示 nohair 模型
+    // ===== 外观状态：形态（完整 / 掉发 / 隐身）与皮肤是两个独立维度 =====
+    // 完整且默认皮肤时用原模型（带 UV 与碳纤维凹凸贴图）；其余情况一律走分块模型：
+    // 掉发隐藏 part_1、隐身隐藏 part_4，材质按当前皮肤选。换肤只在完整形态下开放。
+    // touchAppearanceSync 由触屏控件初始化时登记，用于同步开关按钮的常亮 / 置灰状态。
+    let touchAppearanceSync=null;
+    function syncPlayerAppearance(){
+      if(!player)return;
+      const third=viewMode==='third';
+      const parts=player.partsModel;
+      const complete=player.hasHair&&!player.invisible;
+      const useOriginal=complete&&player.skin===PLAYER_SKIN.DEFAULT;
+      if(parts){
+        const material=player.skin===PLAYER_SKIN.COLOR?parts.colorMaterial:parts.defaultMaterial;
+        parts.parts.forEach((mesh,name)=>{
+          mesh.material=material;
+          if(name===PLAYER_PARTS.hair)mesh.visible=player.hasHair;
+          else if(name===PLAYER_PARTS.body)mesh.visible=!player.invisible;
+        });
+        parts.group.visible=third&&!useOriginal;
+      }
+      if(player.playerMesh)player.playerMesh.visible=third&&useOriginal;
+      // 第一人称不直接隐藏模型（阴影通道会跳过不可见物体，脚下就没有影子）：
+      // 关掉颜色与深度写入，模型仍参与阴影投射。
+      player.model.traverse(object=>{
+        if(!object.isMesh)return;
+        const mats=Array.isArray(object.material)?object.material:[object.material];
+        mats.forEach(mat=>{mat.colorWrite=third;mat.depthWrite=third;});
+      });
+      if(touchAppearanceSync)touchAppearanceSync();
+    }
     function setPlayerHairVisible(visible){
       if(!player)return;
       player.hasHair=visible;
-      setPlayerModelVisible(viewMode==='third');
+      syncPlayerAppearance();
     }
+    // 隐身：隐藏身体分块，衣物与头发保留。开关本身随时可用，不受形态限制。
+    function setPlayerInvisible(value){
+      if(!player)return;
+      player.invisible=!!value;
+      syncPlayerAppearance();
+    }
+    function togglePlayerInvisible(){
+      if(!player||gameOver)return;
+      if(!player.partsModel){console.warn('[skin] 分块模型尚未就绪，隐身暂不可用');return;}
+      setPlayerInvisible(!player.invisible);
+    }
+    // 换肤：仅在完整形态下开放，掉发或隐身期间锁定。
+    function togglePlayerSkin(){
+      if(!player||gameOver)return;
+      if(!player.partsModel){console.warn('[skin] 分块模型尚未就绪，换肤暂不可用');return;}
+      if(!player.hasHair||player.invisible){console.warn('[skin] 掉发或隐身期间不能换肤');return;}
+      player.skin=player.skin===PLAYER_SKIN.COLOR?PLAYER_SKIN.DEFAULT:PLAYER_SKIN.COLOR;
+      syncPlayerAppearance();
+    }
+    function playerAppearance(){return player?{hasHair:player.hasHair,invisible:player.invisible,skin:player.skin,complete:player.hasHair&&!player.invisible,partsReady:!!player.partsModel}:null;}
     function dropPlayerHair(damage){
       if(!hairProp||!player.hasHair)return;
       hairHealAmount=damage;hairDropAt=performance.now();
@@ -8124,24 +8237,9 @@ THREE.PointerLockControls=PointerLockControls;
         camera.position.copy(player.root.position).add(new THREE.Vector3(0,2.6,6));camera.lookAt(player.root.position.clone().add(new THREE.Vector3(0,1.18,-1)));
       }
     }
-    // 第一人称不能直接隐藏模型：阴影通道会跳过不可见物体，脚下就没有影子。
-    // 这里只关掉颜色与深度写入，模型仍参与阴影投射。
-    function setPlayerModelVisible(visible){
-      if(!player)return;
-      player.model.traverse(object=>{
-        if(!object.isMesh)return;
-        const mats=Array.isArray(object.material)?object.material:[object.material];
-        mats.forEach(mat=>{mat.colorWrite=visible;mat.depthWrite=visible;});
-      });
-      // 无发时切到 nohair 模型；有发时切回原模型。第一人称下两者都隐藏。
-      if(player.hairlessModel){
-        player.hairlessModel.visible=visible&&!player.hasHair;
-        if(player.playerMesh)player.playerMesh.visible=visible&&player.hasHair;
-      }
-    }
     function toggleView(){
       if(!player||gameOver)return;
-      viewMode=viewMode==='third'?'first':'third';setPlayerModelVisible(viewMode==='third');player.speedTrail.group.visible=false;
+      viewMode=viewMode==='third'?'first':'third';syncPlayerAppearance();player.speedTrail.group.visible=false;
       viewModeLabel.textContent=viewMode==='third'?'第三人称':'第一人称';
       camera.getWorldDirection(viewDirection);
       if(viewMode==='third'){followFocus.copy(player.root.position).add(new THREE.Vector3(0,1.25,0));camera.position.copy(followFocus).addScaledVector(viewDirection,-thirdDistance);}
@@ -8315,12 +8413,13 @@ THREE.PointerLockControls=PointerLockControls;
       if(!player)return;
       stamina=100;health=HEALTH_RULES.max;gameOver=false;deathAnimationFinished=false;clearTimeout(deathFallbackTimer);deathFallbackTimer=0;document.getElementById('gameOver').classList.remove('show');
       resetHair();
+      player.invisible=false; // 隐身属于当局状态，重开即恢复完整形态；皮肤是偏好，跨局保留
       attackTimer=0;attackName=null;attackAction=null;attackDuration=0;lastAttackName=null;resetImpact();hitStunTimer=0;hitRecoverTimer=0;knockback.set(0,0,0);shakeAmount=0;updateAdrenaline(0,false);
       controls.enabled=true;lastMoveSpeed=0;clearTimeout(lockHintTimer);lockHintTimer=0;document.body.classList.remove('is-dead','death-running');document.getElementById('lockHint').style.opacity='';player.speedTrail.group.visible=false;
       scanProgress=0;scanBlocked=false;staminaUICache.key='';staminaUICache.healthKey='';staminaUICache.warning=null;
       Object.values(player.actions).forEach(action=>action.stop());player.mixer.setTime(0);
       player.currentAction=player.actions.idle;player.currentAnimation='idle';player.currentAction.reset().setEffectiveWeight(1).play();
-      viewMode='third';setPlayerModelVisible(true);viewModeLabel.textContent='第三人称';resetPlayer();setMotionLabel('idle');updateStaminaUI();
+      viewMode='third';syncPlayerAppearance();viewModeLabel.textContent='第三人称';resetPlayer();setMotionLabel('idle');updateStaminaUI();
       setState(STATE.ROAM);hideBoss();syncStateUI();resetBattleTimer();resetBattleScore(); // 无论此前在剧情、刷脸还是战斗，都强制回到漫游界面
     }
     function restartGame(){if(!player)return;resetGame();}
@@ -8533,7 +8632,7 @@ THREE.PointerLockControls=PointerLockControls;
       controls.enabled=false; // 大厅期间不接管鼠标视角
       if(controls.isLocked)controls.unlock();
       Object.keys(keys).forEach(key=>keys[key]=false);
-      setPlayerModelVisible(true);
+      syncPlayerAppearance();
       document.body.classList.add('lobby-active');
       const lobby=document.getElementById('lobby');if(lobby)lobby.hidden=false;
     }
@@ -8588,7 +8687,7 @@ THREE.PointerLockControls=PointerLockControls;
     }
     function setCameraPose(yaw=0,polar=1.25,distance=6){
       if(!player)return;
-      viewMode='third';setPlayerModelVisible(true);viewModeLabel.textContent='第三人称';thirdDistance=distance;
+      viewMode='third';syncPlayerAppearance();viewModeLabel.textContent='第三人称';thirdDistance=distance;
       followFocus.copy(player.root.position).add(new THREE.Vector3(0,1.25,0));
       cameraOffset.setFromSpherical(new THREE.Spherical(distance,polar,yaw));camera.position.copy(followFocus).add(cameraOffset);camera.lookAt(followFocus);
     }
@@ -8634,6 +8733,27 @@ THREE.PointerLockControls=PointerLockControls;
       renderer.render(scene,camera); // 提前编译着色器并上传 Boss 的 4K 贴图，避免进入战斗时卡顿
       boss.root.visible=visible;
     }
+    // 延后批次：Boss 与玩家分块模型。首屏不阻塞，进入大厅后后台拉取。
+    // Boss 只在刷脸之后的战斗阶段登场，分块模型只在掉发 / 隐身 / 换肤时用到，
+    // 两者都晚于首屏，因此放到场景就绪之后再加载，缩短进入大厅的等待时间。
+    let deferredAssetsReady=false;
+    async function loadDeferredAssets(){
+      try{
+        const assets=await loadAssetStage('deferred','加载对手模型',createAssetProgressSet(0,0,true));
+        attachPlayerParts(assets);
+        boss=createBoss(assets);
+        assets.clear();
+        deferredAssetsReady=true;
+        warmUpBoss();
+        if(gameState===STATE.BATTLE)showBoss(); // 加载期间已经进入战斗：补一次入场
+      }catch(error){
+        console.error(error);
+        // Boss 加载失败属于致命问题：给出明确提示而不是让玩家对着空场地
+        loadLabel.textContent='对手模型加载失败';loadLabel.classList.add('load-error');
+        if(loadDetail)loadDetail.textContent=error.message;
+        loading.classList.remove('done');
+      }
+    }
     async function build(){
       try{
         progress(4,'铺设场地与排水系统');await nextFrame();createEnvironment();
@@ -8642,19 +8762,18 @@ THREE.PointerLockControls=PointerLockControls;
         progress(24,'搭建主席台与深蓝色看台');await nextFrame();createGrandstand();
         progress(28,'安装体育场护栏');await nextFrame();createFence();
         progress(30,'布置四角照明与扫脸终端');await nextFrame();createFloodlights();createFaceRecognitionSystem();
-        // 外部模型：async/await + 逐文件进度回调，全部资产就绪后才继续（37MB 的 Boss 也不会让页面假死）。
-        const assets=await loadAllAssets('加载人物与对手模型');
+        // 首屏只等玩家模型与动作；Boss 与分块模型延后到大厅之后再拉取。
+        const assets=await loadAssetStage('core','加载人物模型',assetProgress);
         player=createPlayer(assets);
-        boss=createBoss(assets);
         hairProp=createHairPickup(assets);
         assets.clear(); // 释放动作文件的骨架场景，只保留已绑定的剪辑
         progress(98,'校准正午色调与第三人称视角');await nextFrame();createSky();createLighting();enableShadows();resetPlayer();
-        progress(99,'预热对手材质与贴图');await nextFrame();warmUpBoss();
         progress(100,'场景就绪');await nextFrame();animate();
-        window.stadium={ready:true,scene,camera,renderer,controls,components,config:CONFIG,colliders,collisionAt:collidesAt,player,playerState,systemState,debugSetStamina,debugSetHealth,healthRules:HEALTH_RULES,resetGame,resetPlayer,setCameraPose,toggleView,tryJump,boss,bossState,states:STATE,state:()=>gameState,setState,faceTerminals,scanRules:SCAN_RULES,assetReport,assetConfig:ASSET_CONFIG,bossAI:BOSS_AI,bossStates:BOSS_STATE,setBossState,placeBoss,playerAttack:PLAYER_ATTACK,playerHit:PLAYER_HIT,startPlayerAttack,applyPlayerHit,playSfx,sfxNames:Object.keys(SFX_SYNTH),addShake,resetBossAI,triggerDeath,scanCandidate,showBoss,hideBoss,updateAdrenaline,teleport:(x,z)=>{player.root.position.set(x,groundHeightAt(x,z),z);player.planarVelocity.set(0,0,0);player.verticalVelocity=0;player.grounded=true;player.jumpType=null;resetCamera();},enterLobby,leaveLobby,lobbyActive:()=>lobbyActive,hairState,debugDropHair:()=>dropPlayerHair(Math.max(1,hairHealAmount||HEALTH_RULES.bossRamMin)),debugPickHair:pickupPlayerHair,hairRules:HAIR_RULES,version:'7.2'};
+        window.stadium={ready:true,scene,camera,renderer,controls,components,config:CONFIG,colliders,collisionAt:collidesAt,player,playerState,systemState,debugSetStamina,debugSetHealth,healthRules:HEALTH_RULES,resetGame,resetPlayer,setCameraPose,toggleView,tryJump,boss:()=>boss,bossState,states:STATE,state:()=>gameState,setState,faceTerminals,scanRules:SCAN_RULES,assetReport,assetConfig:ASSET_CONFIG,bossAI:BOSS_AI,bossStates:BOSS_STATE,setBossState,placeBoss,playerAttack:PLAYER_ATTACK,playerHit:PLAYER_HIT,startPlayerAttack,applyPlayerHit,playSfx,sfxNames:Object.keys(SFX_SYNTH),addShake,resetBossAI,triggerDeath,scanCandidate,showBoss,hideBoss,updateAdrenaline,teleport:(x,z)=>{player.root.position.set(x,groundHeightAt(x,z),z);player.planarVelocity.set(0,0,0);player.verticalVelocity=0;player.grounded=true;player.jumpType=null;resetCamera();},enterLobby,leaveLobby,lobbyActive:()=>lobbyActive,hairState,debugDropHair:()=>dropPlayerHair(Math.max(1,hairHealAmount||HEALTH_RULES.bossRamMin)),debugPickHair:pickupPlayerHair,hairRules:HAIR_RULES,playerAppearance,togglePlayerInvisible,togglePlayerSkin,deferredReady:()=>deferredAssetsReady,version:'7.3'};
         syncStateUI();
         enterLobby(); // 场景就绪后先停在大厅，点「开始游戏」才交还控制权
         loading.classList.add('done');
+        loadDeferredAssets(); // 不 await：后台补齐 Boss 与分块模型
       }catch(error){
         console.error(error);
         loadLabel.textContent='场景加载失败';loadLabel.classList.add('load-error');
@@ -8672,6 +8791,12 @@ THREE.PointerLockControls=PointerLockControls;
     addEventListener('keydown',event=>{
       // F：全屏切换。大厅、对局、结算三种状态下都可用，不拦截带修饰键的组合
       if(!event.repeat&&event.code==='KeyF'&&!event.ctrlKey&&!event.metaKey&&!event.altKey){event.preventDefault();toggleFullscreen();return;}
+      // Y / P：隐身与换肤。属于外观操作，大厅里也能用（可以先在大厅预览皮肤），淘汰后禁用
+      if(!event.repeat&&!gameOver&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&(event.code==='KeyY'||event.code==='KeyP')){
+        event.preventDefault();
+        if(event.code==='KeyY')togglePlayerInvisible();else togglePlayerSkin();
+        return;
+      }
       if(lobbyActive){ // 大厅期间只认「开始游戏」，其余游戏按键一律不响应
         if(!event.repeat&&(event.code==='Enter'||event.code==='NumpadEnter'||event.code==='Space')&&!event.ctrlKey&&!event.metaKey&&!event.altKey){event.preventDefault();leaveLobby();}
         return;
@@ -8799,13 +8924,27 @@ THREE.PointerLockControls=PointerLockControls;
       hold(document.getElementById('touchPunch'),()=>{if(lobbyActive)return;startPlayerAttack();});
       hold(document.getElementById('touchView'),()=>{if(lobbyActive)return;toggleView();});
       hold(document.getElementById('touchSprint'),()=>{if(!lobbyActive)keys.ShiftLeft=true;},()=>{keys.ShiftLeft=false;});
+      // 开关型按钮：隐身随时可切；换肤只在完整形态下可用，按钮按当前状态常亮或置灰
+      const touchSkin=document.getElementById('touchSkin'),touchCloak=document.getElementById('touchCloak');
+      hold(touchCloak,()=>togglePlayerInvisible());
+      hold(touchSkin,()=>togglePlayerSkin());
+      // 外观变化可能发生在任何时刻（被撞掉发、键盘操作、延后批次到达），
+      // 这里只登记同步函数，由 syncPlayerAppearance 统一驱动。
+      touchAppearanceSync=()=>{
+        if(!player)return;
+        touchCloak.classList.toggle('on',player.invisible);
+        touchSkin.classList.toggle('on',player.skin===PLAYER_SKIN.COLOR);
+        touchSkin.classList.toggle('locked',!player.hasHair||player.invisible);
+      };
+      touchAppearanceSync();
 
       // 触屏下大厅的操作说明换成触屏说明
       const lobbyKeys=document.querySelector('.lobby-keys');
       if(lobbyKeys){
         lobbyKeys.innerHTML='<div><dt>左摇杆</dt><dd>移动</dd></div><div><dt>右屏拖动</dt><dd>转向</dd></div>'+
           '<div><dt>加速</dt><dd>按住忍者跑</dd></div><div><dt>跳</dt><dd>跳跃</dd></div>'+
-          '<div><dt>出拳</dt><dd>攻击</dd></div><div><dt>视角</dt><dd>切换</dd></div>';
+          '<div><dt>出拳</dt><dd>攻击</dd></div><div><dt>视角</dt><dd>切换</dd></div>'+
+          '<div><dt>换肤</dt><dd>分块配色</dd></div><div><dt>隐身</dt><dd>隐藏身体</dd></div>';
       }
       const lobbyMeta=document.querySelector('.lobby-meta');
       if(lobbyMeta)lobbyMeta.innerHTML='<span>单人追逃</span><span>触屏端</span>';
