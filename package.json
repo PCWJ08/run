@@ -4,6 +4,7 @@
   "private": true,
   "description": "正午田径场：第三人称 3D 追逃小游戏，带全球排行榜",
   "license": "MIT",
+  "type": "module",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"

@@ -8,13 +8,19 @@
   "main": "worker/index.js",
   "assets": {
     "directory": "./public",
+    "binding": "ASSETS",
     "run_worker_first": ["/api/*"]
   },
 
-  // 排行榜存储。id 填 KV 命名空间 ID，创建命令：
-  //   npx wrangler kv namespace create LEADERBOARD
-  "kv_namespaces": [
-    { "binding": "LEADERBOARD", "id": "REPLACE_WITH_KV_NAMESPACE_ID" }
+  // 榜单存储在 Durable Object（SQLite）中。绑定与迁移都在这里声明，
+  // 部署时由 Cloudflare 自动创建，不需要在控制台手动建任何资源或填写 ID。
+  "durable_objects": {
+    "bindings": [
+      { "name": "BOARD", "class_name": "Leaderboard" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Leaderboard"] }
   ],
 
   "observability": {

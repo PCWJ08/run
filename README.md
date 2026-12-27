@@ -73,7 +73,7 @@
 # 仅前端（排行榜接口不可用，界面自动降级）
 npx serve public
 
-# 含排行榜后端（需先在 wrangler.jsonc 填入 KV 命名空间 ID）
+# 含排行榜后端
 npm install
 npm run dev
 ```
@@ -87,6 +87,7 @@ public/
 ├── icons/              应用图标
 ├── screenshots/        截图
 ├── manifest.json       PWA 清单（支持安装到桌面）
+├── sw.js               Service Worker（静态资源缓存）
 └── share.jpg           分享卡片图
 worker/
 └── index.js            排行榜接口

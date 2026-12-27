@@ -9216,6 +9216,8 @@ THREE.PointerLockControls=PointerLockControls;
     addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);pixelRatioCeiling=Math.min(devicePixelRatio,MAX_PIXEL_RATIO);renderPixelRatio=Math.min(pixelRatioCeiling,renderPixelRatio);renderer.setPixelRatio(renderPixelRatio);syncPortrait();});
     syncPortrait();
     if(new URLSearchParams(location.search).has('capture'))document.body.classList.add('capture');
+    // Service Worker：缓存图标等静态资源并满足 PWA 安装条件；页面导航始终回源，不会延迟更新。注册失败（file:// 等）静默忽略。
+    if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
     build();
   })();
   </script>

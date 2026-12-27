@@ -4,17 +4,16 @@
  *   GET  /api/leaderboard?limit=50   读取榜单（默认前 50 名，最多 100 名）
  *   POST /api/leaderboard            提交成绩，请求体 { score: 整数, timeMs: 毫秒 }
  *
- * 存储：KV 单键 `run:leaderboard` 保存 JSON 数组，按分数降序、同分按用时升序，只保留前 100 名。
- * 隐私：玩家 IP 仅在请求内存中用于解析地区与限流，不落盘；落盘的只有解析后的「国家 · 地区」文本。
- * 限流：每个 IP 每分钟最多提交 6 次，计数键保存 IP 的 SHA-256 截断值，TTL 到期自动清除。
+ * 架构：入口 Worker 只做路由与响应头，榜单数据存放在一个 Durable Object（SQLite）中。
+ * Durable Object 对同一实例的请求串行执行，并发提交不会互相覆盖；数据表在首次访问时自动建立。
+ *
+ * 隐私：玩家 IP 仅在内存中用于限流，不落盘；落盘的只有 Cloudflare 边缘解析出的「国家 · 地区」文本。
  * 说明：分数由客户端上报，服务端只做范围校验与限流，适用于 demo 级别的排行榜，不防范刻意作弊。
  */
 
-const BOARD_KEY = 'run:leaderboard';
 const BOARD_LIMIT = 100;
 const DEFAULT_TOP = 50;
 const RATE_LIMIT = 6;
-const RATE_WINDOW_SECONDS = 60;
 const MAX_SCORE = 1000000;
 const MAX_TIME_MS = 24 * 60 * 60 * 1000;
 
@@ -62,13 +61,13 @@ const CN_REGION_ZH = Object.freeze({
 // regionCode 缺失时回退匹配英文省名。
 const CN_REGION_EN_ZH = Object.freeze({
   Beijing: '北京', Tianjin: '天津', Hebei: '河北', Shanxi: '山西', 'Nei Mongol': '内蒙古', Liaoning: '辽宁', Jilin: '吉林',
-  'Heilongjiang': '黑龙江', Shanghai: '上海', Jiangsu: '江苏', Zhejiang: '浙江', Anhui: '安徽', Fujian: '福建', Jiangxi: '江西',
+  Heilongjiang: '黑龙江', Shanghai: '上海', Jiangsu: '江苏', Zhejiang: '浙江', Anhui: '安徽', Fujian: '福建', Jiangxi: '江西',
   Shandong: '山东', Henan: '河南', Hubei: '湖北', Hunan: '湖南', Guangdong: '广东', 'Guangxi': '广西', Hainan: '海南',
   Chongqing: '重庆', Sichuan: '四川', Guizhou: '贵州', Yunnan: '云南', Xizang: '西藏', Shaanxi: '陕西', Gansu: '甘肃',
-  Qinghai: '青海', Ningxia: '宁夏', 'Xinjiang': '新疆',
+  Qinghai: '青海', Ningxia: '宁夏', Xinjiang: '新疆',
 });
 
-// 常见城市英文名 → 中文，覆盖不到的城市保留英文原名。
+// 常见城市英文名 → 中文，未收录的城市保留英文原名。
 const CITY_ZH = Object.freeze({
   Beijing: '北京', Shanghai: '上海', Guangzhou: '广州', Shenzhen: '深圳', Hangzhou: '杭州', Nanjing: '南京', Chengdu: '成都',
   Chongqing: '重庆', Wuhan: '武汉', "Xi'an": '西安', Xian: '西安', Tianjin: '天津', Suzhou: '苏州', Zhengzhou: '郑州',
@@ -85,30 +84,8 @@ const CITY_ZH = Object.freeze({
   Toronto: '多伦多', Vancouver: '温哥华', Moscow: '莫斯科', Dubai: '迪拜', Mumbai: '孟买', 'New Delhi': '新德里', Bangkok: '曼谷',
 });
 
-function json(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...CORS_HEADERS },
-  });
-}
-
-// 客户端 IP：Cloudflare 边缘注入的头最可靠，其次取 X-Forwarded-For 的首段（本地 / 代理环境）。
-function clientIp(request) {
-  const forwarded = request.headers.get('x-forwarded-for');
-  return request.headers.get('cf-connecting-ip') || (forwarded ? forwarded.split(',')[0].trim() : '') || '0.0.0.0';
-}
-
-async function sha256(text) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
-function randomId() {
-  return [...crypto.getRandomValues(new Uint8Array(6))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
-// 把 Cloudflare 的地理信息拼成「国家 · 省份 · 城市」；中国与港澳台翻译到中文，其他国家翻译国名并保留英文城市。
-function resolveRegion(cf) {
+// 把 Cloudflare 的地理信息拼成「国家 · 省份 · 城市」；中国与港澳台翻译到中文，其他国家翻译国名并尽量翻译城市。
+export function resolveRegion(cf) {
   if (!cf || !cf.country) return '未知地区';
   const country = String(cf.country).toUpperCase();
   const countryName = COUNTRY_ZH[country] || country;
@@ -122,63 +99,107 @@ function resolveRegion(cf) {
   return [countryName, cityZh || region].filter(Boolean).join(' · ');
 }
 
-function sortBoard(board) {
-  // 分数高者在前；同分时用时短者在前（躲避得分占比更高）；再按提交时间先后
-  return board.sort((a, b) => b.score - a.score || a.timeMs - b.timeMs || a.ts - b.ts);
+function clientIp(request) {
+  const forwarded = request.headers.get('x-forwarded-for');
+  return request.headers.get('cf-connecting-ip') || (forwarded ? forwarded.split(',')[0].trim() : '') || '';
 }
 
-async function readBoard(env) {
-  const raw = await env.LEADERBOARD.get(BOARD_KEY, 'json');
-  return Array.isArray(raw) ? raw : [];
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
 
-async function getLeaderboard(url, env) {
-  const requested = Number(url.searchParams.get('limit'));
-  const limit = Math.min(BOARD_LIMIT, Math.max(1, Number.isInteger(requested) && requested > 0 ? requested : DEFAULT_TOP));
-  const board = await readBoard(env);
-  const entries = board.slice(0, limit).map((entry, index) => ({
-    rank: index + 1, id: entry.id, score: entry.score, timeMs: entry.timeMs, region: entry.region, ts: entry.ts,
-  }));
-  return json({ ok: true, entries });
+function randomId() {
+  return [...crypto.getRandomValues(new Uint8Array(6))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-// 滑动窗口限流：每次命中都把计数键的 TTL 重置为窗口长度，超过阈值即拒绝。
-async function isRateLimited(env, ip) {
-  const key = 'rate:' + (await sha256(ip)).slice(0, 16);
-  const count = Number(await env.LEADERBOARD.get(key)) || 0;
-  if (count >= RATE_LIMIT) return true;
-  await env.LEADERBOARD.put(key, String(count + 1), { expirationTtl: RATE_WINDOW_SECONDS });
-  return false;
-}
-
-async function submitScore(request, env) {
-  let payload;
-  try {
-    payload = await request.json();
-  } catch (error) {
-    return json({ ok: false, error: '请求体必须是 JSON' }, 400);
+// 榜单唯一实例：所有读写经同一对象串行执行。表结构在首次访问时建立，无需迁移脚本。
+export class Leaderboard {
+  constructor(state) {
+    this.sql = state.storage.sql;
+    this.hits = new Map(); // 来源 IP → { minute, count }，仅存于内存，用于每分钟提交限流
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS entries (
+        id       TEXT PRIMARY KEY,
+        score    INTEGER NOT NULL,
+        time_ms  INTEGER NOT NULL,
+        region   TEXT NOT NULL,
+        ts       INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_rank ON entries (score DESC, time_ms ASC, ts ASC);
+    `);
   }
-  const score = Number(payload && payload.score);
-  const timeMs = Number(payload && payload.timeMs);
-  if (!Number.isInteger(score) || score < 0 || score > MAX_SCORE) return json({ ok: false, error: '分数无效' }, 400);
-  if (!Number.isFinite(timeMs) || timeMs < 0 || timeMs > MAX_TIME_MS) return json({ ok: false, error: '用时无效' }, 400);
 
-  if (await isRateLimited(env, clientIp(request))) return json({ ok: false, error: '提交过于频繁，请稍后再试' }, 429);
+  async fetch(request) {
+    const { pathname } = new URL(request.url);
+    if (pathname !== '/api/leaderboard') return json({ ok: false, error: 'Not Found' }, 404);
+    if (request.method === 'POST') return this.submit(request);
+    if (request.method === 'GET') return this.list(new URL(request.url));
+    return json({ ok: false, error: 'Method Not Allowed' }, 405);
+  }
 
-  const entry = { id: randomId(), score, timeMs: Math.round(timeMs), region: resolveRegion(request.cf), ts: Date.now() };
-  const board = sortBoard([...(await readBoard(env)), entry]).slice(0, BOARD_LIMIT);
-  await env.LEADERBOARD.put(BOARD_KEY, JSON.stringify(board));
-  const rank = board.indexOf(entry) + 1;
-  return json({ ok: true, id: entry.id, rank: rank || null, total: board.length });
+  // 分数高者在前；同分时用时短者在前（躲避得分占比更高）；再按提交时间先后
+  list(url) {
+    const requested = Number(url.searchParams.get('limit'));
+    const limit = Math.min(BOARD_LIMIT, Math.max(1, Number.isInteger(requested) && requested > 0 ? requested : DEFAULT_TOP));
+    const rows = this.sql.exec(
+      `SELECT id, score, time_ms, region, ts FROM entries ORDER BY score DESC, time_ms ASC, ts ASC LIMIT ?`, limit
+    ).toArray();
+    const entries = rows.map((row, index) => ({ rank: index + 1, id: row.id, score: row.score, timeMs: row.time_ms, region: row.region, ts: row.ts }));
+    return json({ ok: true, entries });
+  }
+
+  async submit(request) {
+    const ip = clientIp(request);
+    const minute = Math.floor(Date.now() / 60000);
+    const hit = this.hits.get(ip);
+    if (hit && hit.minute === minute) {
+      if (hit.count >= RATE_LIMIT) return json({ ok: false, error: '提交过于频繁，请稍后再试' }, 429);
+      hit.count++;
+    } else {
+      this.hits.set(ip, { minute, count: 1 });
+      if (this.hits.size > 5000) this.hits.clear(); // 防止长期运行后无限增长
+    }
+
+    let payload;
+    try {
+      payload = await request.json();
+    } catch (error) {
+      return json({ ok: false, error: '请求体必须是 JSON' }, 400);
+    }
+    const score = Number(payload && payload.score);
+    const timeMs = Number(payload && payload.timeMs);
+    if (!Number.isInteger(score) || score <= 0 || score > MAX_SCORE) return json({ ok: false, error: '分数无效' }, 400);
+    if (!Number.isFinite(timeMs) || timeMs < 0 || timeMs > MAX_TIME_MS) return json({ ok: false, error: '用时无效' }, 400);
+
+    const entry = { id: randomId(), score, timeMs: Math.round(timeMs), region: resolveRegion(request.cf), ts: Date.now() };
+    this.sql.exec(`INSERT INTO entries (id, score, time_ms, region, ts) VALUES (?, ?, ?, ?, ?)`,
+      entry.id, entry.score, entry.timeMs, entry.region, entry.ts);
+    // 只保留前 BOARD_LIMIT 名；被挤出的记录直接删除
+    this.sql.exec(
+      `DELETE FROM entries WHERE id NOT IN (SELECT id FROM entries ORDER BY score DESC, time_ms ASC, ts ASC LIMIT ?)`, BOARD_LIMIT
+    );
+    const rank = this.sql.exec(
+      `SELECT COUNT(*) AS n FROM entries WHERE score > ? OR (score = ? AND (time_ms < ? OR (time_ms = ? AND ts <= ?)))`,
+      entry.score, entry.score, entry.timeMs, entry.timeMs, entry.ts
+    ).one().n;
+    const total = this.sql.exec(`SELECT COUNT(*) AS n FROM entries`).one().n;
+    return json({ ok: true, id: entry.id, rank: rank || null, total });
+  }
 }
 
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
-    if (pathname !== '/api/leaderboard') return new Response('Not Found', { status: 404, headers: CORS_HEADERS });
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
-    if (request.method === 'GET') return getLeaderboard(new URL(request.url), env);
-    if (request.method === 'POST') return submitScore(request, env);
-    return new Response('Method Not Allowed', { status: 405, headers: { ...CORS_HEADERS, Allow: 'GET, POST, OPTIONS' } });
+    if (pathname === '/api/leaderboard') {
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
+      const stub = env.BOARD.get(env.BOARD.idFromName('global'));
+      const result = await stub.fetch(request);
+      const headers = new Headers(CORS_HEADERS);
+      headers.set('Content-Type', 'application/json; charset=utf-8');
+      headers.set('Cache-Control', 'no-store');
+      return new Response(result.body, { status: result.status, headers });
+    }
+    // run_worker_first 只放行 /api/*，正常不会走到这里；保留静态资源回退以便本地调试
+    return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not Found', { status: 404, headers: CORS_HEADERS });
   },
 };
