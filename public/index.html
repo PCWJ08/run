@@ -245,6 +245,12 @@
     .signature:hover,.signature:focus-visible{color:rgba(241,236,223,.8)}
     .signature:focus-visible{outline:1px solid var(--red);outline-offset:4px}
 
+    /* 轻提示：顶部居中、左侧红条，用于一次性幽默提示（如 Boss 穿墙），自动淡出 */
+    .toast{position:fixed;left:50%;top:46px;transform:translate(-50%,-6px);z-index:27;padding:8px 14px;border-left:2px solid var(--red);
+      background:rgba(17,18,14,.9);font-size:10px;letter-spacing:.08em;color:rgba(241,236,223,.92);white-space:nowrap;
+      opacity:0;pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.5);transition:opacity .3s ease,transform .3s ease}
+    .toast.show{opacity:1;transform:translate(-50%,0)}
+
     /* ===== 触屏操控层：仅在粗指针设备上启用，布局参考手游横屏（左摇杆、右视角区、右下动作组） ===== */
     .touch-ui{display:none}
     body.touch .touch-ui{display:block}
@@ -495,6 +501,7 @@
     </svg>
   </button>
   <a class="signature" href="https://weidenglu.com" target="_blank" rel="noopener">未登录 · 亲署</a>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <section class="loading-screen" id="loading" aria-live="polite">
     <div class="load-brand"><strong>正午田径场</strong><span>杭州电子科技大学</span></div>
     <div class="loader">
@@ -6944,9 +6951,9 @@ THREE.PointerLockControls=PointerLockControls;
     let viewMode='third',thirdDistance=6.0,baseFov=60;
     const components = {};
     const colliders=[];
-    function addBoxCollider(center,size,name,bossPasses=false){ // bossPasses：Boss 可直接穿过（球门框/球网），玩家仍然被挡住
+    function addBoxCollider(center,size,name){ // 碰撞体只约束玩家；Boss 无视全部碰撞体（见 bossBlocked）
       const c=new THREE.Vector3(...center),half=new THREE.Vector3(...size).multiplyScalar(.5);
-      colliders.push({name,box:new THREE.Box3(c.clone().sub(half),c.clone().add(half)),bossPasses});
+      colliders.push({name,box:new THREE.Box3(c.clone().sub(half),c.clone().add(half))});
     }
     let seed = 82371;
     function random(){ seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
@@ -7150,9 +7157,9 @@ THREE.PointerLockControls=PointerLockControls;
       for(const side of [-1,1]){
         box(group,[.24,.035,.24],[x,.072,side*z],frame);box(group,[.20,.03,.20],[back,.065,side*z],frame);
         contactShadow(group,x,side*z,1.0,.9,.43,.083);contactShadow(group,back,side*z,.72,.66,.36,.083);
-        addBoxCollider([x,1.25,side*z],[.25,2.5,.25],'球门前柱',true);addBoxCollider([back,1.04,side*z],[.2,2.08,.2],'球门后柱',true);
-        addBoxCollider([(x+back)/2,.09,side*z],[Math.abs(back-x)+.12,.16,.16],'球门侧底框',true);
-        addBoxCollider([(x+back)/2,1.15,side*z],[Math.abs(back-x),2.2,.08],'球门侧网',true);
+        addBoxCollider([x,1.25,side*z],[.25,2.5,.25],'球门前柱');addBoxCollider([back,1.04,side*z],[.2,2.08,.2],'球门后柱');
+        addBoxCollider([(x+back)/2,.09,side*z],[Math.abs(back-x)+.12,.16,.16],'球门侧底框');
+        addBoxCollider([(x+back)/2,1.15,side*z],[Math.abs(back-x),2.2,.08],'球门侧网');
         cylinderBetween(group,[x,.06,side*z],[x,h,side*z],.062,frame,12);
         cylinderBetween(group,[x,h,side*z],[back,backH,side*z],.038,frame,8);
         cylinderBetween(group,[back,.04,side*z],[back,backH,side*z],.034,frame,8);
@@ -7161,7 +7168,7 @@ THREE.PointerLockControls=PointerLockControls;
       cylinderBetween(group,[x,h,-z],[x,h,z],.062,frame,12);
       cylinderBetween(group,[back,backH,-z],[back,backH,z],.032,frame,8);
       cylinderBetween(group,[back,.07,-z],[back,.07,z],.027,frame,8);
-      addBoxCollider([x,h,0],[.18,.18,7.4],'球门横梁',true);addBoxCollider([back,1.02,0],[.12,2.04,7.35],'球门后网',true);
+      addBoxCollider([x,h,0],[.18,.18,7.4],'球门横梁');addBoxCollider([back,1.02,0],[.12,2.04,7.35],'球门后网');
       const vertices=[];
       const seg=(a,b)=>vertices.push(...a,...b);
       // 后网、顶网与两侧网统一写入一个 LineSegments，减少 draw call。
@@ -7589,7 +7596,14 @@ THREE.PointerLockControls=PointerLockControls;
     // 于是各部位可以独立显隐（掉发隐藏 part_1、隐身隐藏 part_4），动作与原模型完全一致。
     // 皮肤只换材质：默认皮肤沿用原模型的碳黑配色，分块皮肤直接吃顶点色。
     const PLAYER_PARTS=Object.freeze({hair:'part_1',body:'part_4'});
-    const PLAYER_SKIN=Object.freeze({DEFAULT:'default',COLOR:'color'});
+    const PLAYER_SKIN=Object.freeze({DEFAULT:'default',COLOR:'color',FLASH:'flash'});
+    // 换肤顺序：碳黑 → 分块配色 → 闪烁 → 碳黑
+    const SKIN_CYCLE=Object.freeze([PLAYER_SKIN.DEFAULT,PLAYER_SKIN.COLOR,PLAYER_SKIN.FLASH]);
+    // 闪烁皮肤：在碳黑与分块配色两种材质间快速交替，形成「快速按 P」的频闪效果。
+    // 每 interval 秒切换一次材质；系统开启「减少动态效果」时放慢，避免高频闪烁。
+    const FLASH_SKIN=Object.freeze({interval:.15,reducedInterval:.6});
+    const prefersReducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+    let flashSkinLight=false,flashSkinTimer=0;
     function createPlayerParts(assets,playerMesh,reflection){
       const partsAsset=assets.get(assetUrl('player','parts.glb'));
       if(!partsAsset||!playerMesh)return null;
@@ -7776,12 +7790,18 @@ THREE.PointerLockControls=PointerLockControls;
       if(!player)return;
       if(cloakHint)cloakHint.classList.toggle('on',player.invisible);
       if(skinHint){
-        skinHint.classList.toggle('on',player.skin===PLAYER_SKIN.COLOR);
+        skinHint.classList.toggle('on',player.skin!==PLAYER_SKIN.DEFAULT);
         skinHint.classList.toggle('locked',!player.partsModel); // 仅分块模型未就绪时置灰（此时按键无效果）
       }
     }
     // touchAppearanceSync 由触屏控件初始化时登记，用于同步开关按钮的常亮 / 置灰状态。
     let touchAppearanceSync=null;
+    // 当前皮肤对应的分块材质。闪烁皮肤按 flashSkinLight 相位在两种材质间切换，相位由 updateFlashSkin 推进。
+    function playerSkinMaterial(){
+      const parts=player.partsModel;
+      if(player.skin===PLAYER_SKIN.COLOR||(player.skin===PLAYER_SKIN.FLASH&&flashSkinLight))return parts.colorMaterial;
+      return parts.defaultMaterial;
+    }
     function syncPlayerAppearance(){
       if(!player)return;
       const third=viewMode==='third';
@@ -7789,7 +7809,7 @@ THREE.PointerLockControls=PointerLockControls;
       const complete=player.hasHair&&!player.invisible;
       const useOriginal=complete&&player.skin===PLAYER_SKIN.DEFAULT;
       if(parts){
-        const material=player.skin===PLAYER_SKIN.COLOR?parts.colorMaterial:parts.defaultMaterial;
+        const material=playerSkinMaterial();
         parts.parts.forEach((mesh,name)=>{
           mesh.material=material;
           if(name===PLAYER_PARTS.hair)mesh.visible=player.hasHair;
@@ -7829,8 +7849,19 @@ THREE.PointerLockControls=PointerLockControls;
     function togglePlayerSkin(){
       if(!player||gameOver)return;
       if(!player.partsModel){console.warn('[skin] 分块模型尚未就绪，换肤暂不可用');return;}
-      player.skin=player.skin===PLAYER_SKIN.COLOR?PLAYER_SKIN.DEFAULT:PLAYER_SKIN.COLOR;
+      player.skin=SKIN_CYCLE[(SKIN_CYCLE.indexOf(player.skin)+1)%SKIN_CYCLE.length];
+      flashSkinTimer=0;flashSkinLight=false;
       syncPlayerAppearance();
+    }
+    // 闪烁皮肤的相位推进：每个周期切换一次材质。只在选中该皮肤且分块模型就绪时工作。
+    function updateFlashSkin(dt){
+      if(!player||player.skin!==PLAYER_SKIN.FLASH||!player.partsModel)return;
+      flashSkinTimer+=dt;
+      const interval=prefersReducedMotion.matches?FLASH_SKIN.reducedInterval:FLASH_SKIN.interval;
+      if(flashSkinTimer<interval)return;
+      flashSkinTimer=0;flashSkinLight=!flashSkinLight;
+      const material=playerSkinMaterial();
+      player.partsModel.parts.forEach(mesh=>{mesh.material=material;});
     }
     function playerAppearance(){return player?{hasHair:player.hasHair,invisible:player.invisible,skin:player.skin,complete:player.hasHair&&!player.invisible,partsReady:!!player.partsModel}:null;}
     function dropPlayerHair(damage){
@@ -7923,6 +7954,7 @@ THREE.PointerLockControls=PointerLockControls;
     // ===== Boss AI：待机 → 锁死追踪 → 10 米内红光前摇 → 锁定方向直线冲刺 → 力竭喘息，五段循环 =====
     // 前摇与力竭时长都在区间内随机抽取，玩家无法预判出手时机，也无法稳定卡喘息窗口。
     const BOSS_STATE=Object.freeze({IDLE:'BOSS_IDLE',CHASE:'BOSS_CHASE',WINDUP:'BOSS_WINDUP',SPRINT:'BOSS_SPRINT',EXHAUSTED:'BOSS_EXHAUSTED'});
+    // 基础参数（战斗开始时的数值）。
     const BOSS_AI=Object.freeze({
       idleSeconds:.8,
       chaseSpeed:10.5,            // 持续追踪速度
@@ -7930,11 +7962,11 @@ THREE.PointerLockControls=PointerLockControls;
       approachDistance:40,
       sprintTriggerDistance:10,   // 距离 ≤10 米触发冲刺
       warnDistance:14,            // 距离 ≤14 米开始亮红光预警，10 米时恰好升到前摇起点亮度
-      windupRange:[.18,.5],       // 冲刺前摇：每次在 0.18~0.5 秒之间随机（原地停住、全身爆红光），玩家无法预判出手时机
+      windupRange:[.18,.5],       // 冲刺前摇：每次在区间内随机（原地停住、全身爆红光），玩家无法预判出手时机
       sprintSpeed:18,             // 冲刺速度
       sprintTurnRate:1.5,         // 冲刺途中的最大转向速率（rad/s）：以直线猛冲为主，只做小幅修正
       sprintSeconds:1,            // 冲刺最长持续 1 秒
-      exhaustedRange:[1.8,3.2],   // 冲刺结束后力竭：每次在 1.8~3.2 秒之间随机（原地站立播放 Idle），喘息窗口长短不定
+      exhaustedRange:[1.8,3.2],   // 冲刺结束后力竭：每次在区间内随机（原地站立播放 Idle），喘息窗口长短不定
       ramRadius:.85,              // 冲撞判定半径（水平距离）：与最小间距 .76 接近，撞上时模型已经贴上
       ramFollowThrough:.2,        // 撞到玩家后 Boss 带着余势滑行的时间
       minSeparation:.76,          // 与玩家保持最小间距，避免模型重叠
@@ -7942,8 +7974,26 @@ THREE.PointerLockControls=PointerLockControls;
       radius:.45,
       stepLength:.35
     });
-    let bossAiState=BOSS_STATE.IDLE,bossTimer=0,bossSprintHit=false,bossRamSlide=0,bossSidestepTimer=0,bossSidestepSign=1;
-    let bossWindupSeconds=BOSS_AI.windupRange[0],bossExhaustedSeconds=BOSS_AI.exhaustedRange[1]; // 本次前摇/力竭的实际时长：进入状态时在随机范围内重新抽取
+    // 难度曲线：进入战斗后 BOSS_RAMP.rampSeconds 内，各项参数从基础值线性升到上限并保持。
+    // 力竭与前摇缩短意味着喘息窗口和反应时间同时收窄，配合更快的追踪 / 冲刺速度形成后期压力。
+    const BOSS_RAMP=Object.freeze({
+      rampSeconds:150,
+      chaseSpeed:14.5,
+      approachSpeed:22,
+      sprintSpeed:21,
+      windupRange:[.12,.3],
+      exhaustedRange:[.7,1.2]
+    });
+    // 当前难度 0~1：按本局战斗时长（含已结束的时长）计算，重开后归零。
+    function bossDifficulty(){
+      const ms=battleRunning?performance.now()-battleStartedAt:battleElapsedMs;
+      return Math.max(0,Math.min(1,ms/(BOSS_RAMP.rampSeconds*1000)));
+    }
+    function rampValue(base,peak){return base+(peak-base)*bossDifficulty();}
+    function rampRange(base,peak){return [rampValue(base[0],peak[0]),rampValue(base[1],peak[1])];}
+    let bossAiState=BOSS_STATE.IDLE,bossTimer=0,bossSprintHit=false,bossRamSlide=0;
+    let bossWindupSeconds=BOSS_AI.windupRange[0],bossExhaustedSeconds=BOSS_AI.exhaustedRange[1]; // 本次前摇/力竭的实际时长：进入状态时在当前难度的随机范围内重新抽取
+    let bossPhaseNotified=false; // 本局是否已经提示过「穿墙」
     function pickBossSeconds(range){return range[0]+Math.random()*(range[1]-range[0]);}
     const bossMoveDirection=new THREE.Vector3(),bossToPlayer=new THREE.Vector3(),bossSprintDirection=new THREE.Vector3();
     function setBossGlow(level){
@@ -7957,15 +8007,15 @@ THREE.PointerLockControls=PointerLockControls;
       boss.ring.visible=opacity>.01;boss.ring.scale.setScalar(scale);boss.ringMaterial.opacity=opacity;boss.ringMaterial.color.setHex(colorHex);
     }
     function resetBossAI(){
-      bossAiState=BOSS_STATE.IDLE;bossTimer=0;bossSprintHit=false;bossRamSlide=0;bossSidestepTimer=0;bossSidestepSign=1;
+      bossAiState=BOSS_STATE.IDLE;bossTimer=0;bossSprintHit=false;bossRamSlide=0;bossPhaseNotified=false;
       setBossGlow(0);setBossRing(1,0,0xd81e12);
       if(boss)boss.model.rotation.x=0;
     }
     function setBossState(next){
       if(bossAiState===next)return;
       bossAiState=next;bossTimer=0;
-      if(next===BOSS_STATE.WINDUP)bossWindupSeconds=pickBossSeconds(BOSS_AI.windupRange);
-      else if(next===BOSS_STATE.EXHAUSTED)bossExhaustedSeconds=pickBossSeconds(BOSS_AI.exhaustedRange);
+      if(next===BOSS_STATE.WINDUP)bossWindupSeconds=pickBossSeconds(rampRange(BOSS_AI.windupRange,BOSS_RAMP.windupRange));
+      else if(next===BOSS_STATE.EXHAUSTED)bossExhaustedSeconds=pickBossSeconds(rampRange(BOSS_AI.exhaustedRange,BOSS_RAMP.exhaustedRange));
       if(next===BOSS_STATE.SPRINT){bossSprintHit=false;playSfx('horror',bossPan());} // 冲刺：恐怖尖啸
       else if(next!==BOSS_STATE.WINDUP){setBossGlow(0);setBossRing(1,0,0xd81e12);}     // 前摇与冲刺期间由 updateBoss 持续驱动红光
     }
@@ -7973,13 +8023,19 @@ THREE.PointerLockControls=PointerLockControls;
       if(Math.abs(directionX)+Math.abs(directionZ)<1e-6)return;
       boss.root.rotation.y=Math.atan2(directionX,directionZ);
     }
+    // Boss 无视所有场景碰撞体（护栏、看台、球门、刷脸终端均可穿透），只在围栏范围内活动，
+    // 玩家贴墙卡位时 Boss 不会被困在障碍物后面。
     function bossBlocked(x,z){
+      const margin=1.2,f=CONFIG.fence;
+      return Math.abs(x)>f.halfX-margin||Math.abs(z)>f.halfZ-margin;
+    }
+    // 当前位置是否落在某个场景碰撞体内部（用于首次穿墙的提示）
+    function bossInsideObstacle(x,z){
       const y=boss.root.position.y;
       for(const collider of colliders){
-        if(collider.bossPasses)continue; // 球门框/球网：Boss 直接穿过去，不被挡住
-        const b=collider.box;if(y+BOSS_CONFIG.height<=b.min.y||y>=b.max.y)continue;
-        const closestX=Math.max(b.min.x,Math.min(b.max.x,x)),closestZ=Math.max(b.min.z,Math.min(b.max.z,z));
-        const dx=x-closestX,dz=z-closestZ;if(dx*dx+dz*dz<BOSS_AI.radius*BOSS_AI.radius)return collider;
+        const b=collider.box;
+        if(y+BOSS_CONFIG.height<=b.min.y||y>=b.max.y)continue;
+        if(x>b.min.x&&x<b.max.x&&z>b.min.z&&z<b.max.z)return collider;
       }
       return null;
     }
@@ -7990,7 +8046,7 @@ THREE.PointerLockControls=PointerLockControls;
       for(let i=0;i<steps;i++){
         const oldX=boss.root.position.x,oldZ=boss.root.position.z;
         boss.root.position.x+=sx;
-        if(bossBlocked(boss.root.position.x,boss.root.position.z))boss.root.position.x=oldX;
+        if(bossBlocked(boss.root.position.x,boss.root.position.z))boss.root.position.x=oldX; // 仅受场地边界约束
         else if(bossTouchesPlayer(boss.root.position.x,boss.root.position.z)){boss.root.position.x=oldX;bossBlockedByPlayer=true;}
         else moved=true;
         boss.root.position.z+=sz;
@@ -7999,6 +8055,11 @@ THREE.PointerLockControls=PointerLockControls;
         else moved=true;
       }
       boss.root.position.y=groundHeightAt(boss.root.position.x,boss.root.position.z);
+      // 首次穿过障碍物时提示一次，避免玩家把穿透误认为卡模 bug
+      if(!bossPhaseNotified&&bossInsideObstacle(boss.root.position.x,boss.root.position.z)){
+        bossPhaseNotified=true;
+        showToast('保安大叔穿墙而过 · 不是 bug，他持证上岗');
+      }
       return moved;
     }
     // 是否在地面：起跳后离地不足 0.6 米仍会被撞到，只有真正跳起来才能躲开
@@ -8016,13 +8077,7 @@ THREE.PointerLockControls=PointerLockControls;
       if(distance<BOSS_AI.minSeparation)return; // 保持最小间距，避免与玩家模型重叠
       bossMoveDirection.copy(bossToPlayer).multiplyScalar(1/distance);
       faceBoss(bossMoveDirection.x,bossMoveDirection.z);
-      let stepX=bossMoveDirection.x*speed*dt,stepZ=bossMoveDirection.z*speed*dt;
-      if(bossSidestepTimer>0){ // 贴墙时横向绕行，避免卡死
-        bossSidestepTimer-=dt;
-        stepX=-bossMoveDirection.z*bossSidestepSign*speed*dt;stepZ=bossMoveDirection.x*bossSidestepSign*speed*dt;
-      }
-      const moved=moveBoss(stepX,stepZ);
-      if(!moved&&bossSidestepTimer<=0){bossSidestepTimer=.45;bossSidestepSign=-bossSidestepSign;}
+      moveBoss(bossMoveDirection.x*speed*dt,bossMoveDirection.z*speed*dt); // 障碍物可直接穿透，无需绕行
     }
     // 冲撞结算：伤害与受击表现都由 applyPlayerHit 承担，这里只补音效与镜头震动
     function ramPlayer(){
@@ -8050,7 +8105,7 @@ THREE.PointerLockControls=PointerLockControls;
         if(bossTimer>=BOSS_AI.idleSeconds)setBossState(BOSS_STATE.CHASE);
       }else if(bossAiState===BOSS_STATE.CHASE){
         desired='run'; // Goofy Running：锁死追踪
-        chaseBoss(dt,distance>BOSS_AI.approachDistance?BOSS_AI.approachSpeed:BOSS_AI.chaseSpeed,distance);
+        chaseBoss(dt,distance>BOSS_AI.approachDistance?rampValue(BOSS_AI.approachSpeed,BOSS_RAMP.approachSpeed):rampValue(BOSS_AI.chaseSpeed,BOSS_RAMP.chaseSpeed),distance);
         const warn=Math.max(0,Math.min(1,(BOSS_AI.warnDistance-distance)/(BOSS_AI.warnDistance-BOSS_AI.sprintTriggerDistance))); // 逼近时红光提前升起
         setBossGlow(warn*.35);setBossRing(1+warn*.15,warn*.3,0xd81e12);
         if(distance<=BOSS_AI.sprintTriggerDistance)setBossState(BOSS_STATE.WINDUP); // 进入 10 米立刻转入前摇
@@ -8075,7 +8130,8 @@ THREE.PointerLockControls=PointerLockControls;
           bossSprintDirection.set(Math.sin(angle),0,Math.cos(angle));
         }
         faceBoss(bossSprintDirection.x,bossSprintDirection.z);
-        const moved=moveBoss(bossSprintDirection.x*BOSS_AI.sprintSpeed*dt,bossSprintDirection.z*BOSS_AI.sprintSpeed*dt);
+        const sprintSpeed=rampValue(BOSS_AI.sprintSpeed,BOSS_RAMP.sprintSpeed);
+        const moved=moveBoss(bossSprintDirection.x*sprintSpeed*dt,bossSprintDirection.z*sprintSpeed*dt);
         const gap=Math.hypot(player.root.position.x-boss.root.position.x,player.root.position.z-boss.root.position.z);
         // 判定只看真实距离（不随帧率膨胀、不会隔墙撞人）；贴身被玩家身体挡住时同样算撞上
         if(!bossSprintHit&&(gap<=BOSS_AI.ramRadius||bossBlockedByPlayer)&&playerIsGrounded()){ // 撞到：把玩家撞飞，Boss 带着余势滑行一小段后力竭
@@ -8088,7 +8144,7 @@ THREE.PointerLockControls=PointerLockControls;
         desired='idle'; // 力竭：原地站立 1.8~3.2 秒（随机），播放 Idle 站立动画而非停留在冲刺姿势，期间不能移动
         if(bossRamSlide>0){ // 撞人后的余势滑行：速度线性衰减到 0，避免"隔空撞飞 + 瞬间急停"
           const ratio=bossRamSlide/BOSS_AI.ramFollowThrough;
-          moveBoss(bossSprintDirection.x*BOSS_AI.sprintSpeed*ratio*dt,bossSprintDirection.z*BOSS_AI.sprintSpeed*ratio*dt);
+          moveBoss(bossSprintDirection.x*rampValue(BOSS_AI.sprintSpeed,BOSS_RAMP.sprintSpeed)*ratio*dt,bossSprintDirection.z*rampValue(BOSS_AI.sprintSpeed,BOSS_RAMP.sprintSpeed)*ratio*dt);
           bossRamSlide=Math.max(0,bossRamSlide-dt);
         }
         if(bossTimer>=bossExhaustedSeconds)setBossState(BOSS_STATE.CHASE); // 力竭一结束，只要玩家还在 10 米内就立刻再次冲刺
@@ -8102,7 +8158,7 @@ THREE.PointerLockControls=PointerLockControls;
     function bossState(){
       if(!boss)return null;
       const distance=player?Math.hypot(player.root.position.x-boss.root.position.x,player.root.position.z-boss.root.position.z):0;
-      return {visible:boss.root.visible,state:bossAiState,timer:+bossTimer.toFixed(3),distance:+distance.toFixed(2),glow:+(boss.glow||0).toFixed(3),position:boss.root.position.toArray(),rotation:boss.root.rotation.y,animation:boss.currentAnimation,actions:Object.keys(boss.actions)};
+      return {visible:boss.root.visible,state:bossAiState,timer:+bossTimer.toFixed(3),distance:+distance.toFixed(2),glow:+(boss.glow||0).toFixed(3),position:boss.root.position.toArray(),rotation:boss.root.rotation.y,animation:boss.currentAnimation,actions:Object.keys(boss.actions),difficulty:+bossDifficulty().toFixed(3),windupSeconds:+bossWindupSeconds.toFixed(3),exhaustedSeconds:+bossExhaustedSeconds.toFixed(3)};
     }
 
     // ===== 音效引擎：Web Audio 实时合成（压缩器 + 随机微调），并预留真实音频文件接口 =====
@@ -8201,6 +8257,16 @@ THREE.PointerLockControls=PointerLockControls;
     addEventListener('pointerdown',unlockAudio);
     addEventListener('touchend',unlockAudio,{passive:true});
     addEventListener('click',unlockAudio);
+
+    // ===== 轻提示：顶部居中显示一条文字，duration 后自动淡出；连续调用时后一条覆盖前一条 =====
+    let toastTimer=0;
+    function showToast(text,duration=3200){
+      const el=document.getElementById('toast');
+      if(!el)return;
+      clearTimeout(toastTimer);
+      el.textContent=text;el.classList.add('show');
+      toastTimer=setTimeout(()=>{el.classList.remove('show');toastTimer=0;},duration);
+    }
 
     // ===== 镜头震动：只用于 Boss 冲撞时的物理冲击反馈 =====
     let shakeAmount=0;const shakeOffset=new THREE.Vector3();
@@ -8868,7 +8934,7 @@ THREE.PointerLockControls=PointerLockControls;
       // 竖屏遮罩期间冻结玩法逻辑：画面被完全遮住，若继续推进玩家会在看不见的情况下被追上
       if(document.body.classList.contains('is-portrait')){renderer.render(scene,camera);return;}
       beginFrameShake();
-      if(player){updatePlayer(dt,rawDt);if(lobbyActive)updateLobbyCamera(dt);else{updateFollowCamera(dt);updateFaceScan(dt);}updateSunShadow();}
+      if(player){updatePlayer(dt,rawDt);updateFlashSkin(dt);if(lobbyActive)updateLobbyCamera(dt);else{updateFollowCamera(dt);updateFaceScan(dt);}updateSunShadow();}
       updateBoss(dt);
       updateHairPickup(dt);
       if(player&&boss)updateAdrenaline(Math.hypot(player.root.position.x-boss.root.position.x,player.root.position.z-boss.root.position.z),gameState===STATE.BATTLE&&!gameOver&&boss.root.visible,bossAiState===BOSS_STATE.EXHAUSTED?.25:1);
@@ -8940,7 +9006,7 @@ THREE.PointerLockControls=PointerLockControls;
         assets.clear(); // 释放动作文件的骨架场景，只保留已绑定的剪辑
         progress(98,'校准正午色调与第三人称视角');await nextFrame();createSky();createLighting();enableShadows();resetPlayer();
         progress(100,'场景就绪');await nextFrame();animate();
-        window.stadium={ready:true,scene,camera,renderer,controls,components,config:CONFIG,colliders,collisionAt:collidesAt,player,playerState,systemState,debugSetStamina,debugSetHealth,healthRules:HEALTH_RULES,resetGame,resetPlayer,setCameraPose,toggleView,tryJump,boss:()=>boss,bossState,states:STATE,state:()=>gameState,setState,faceTerminals,scanRules:SCAN_RULES,assetReport,assetConfig:ASSET_CONFIG,bossAI:BOSS_AI,bossStates:BOSS_STATE,setBossState,placeBoss,playerAttack:PLAYER_ATTACK,playerHit:PLAYER_HIT,startPlayerAttack,applyPlayerHit,playSfx,sfxNames:Object.keys(SFX_SYNTH),addShake,resetBossAI,triggerDeath,scanCandidate,showBoss,hideBoss,updateAdrenaline,teleport:(x,z)=>{player.root.position.set(x,groundHeightAt(x,z),z);player.planarVelocity.set(0,0,0);player.verticalVelocity=0;player.grounded=true;player.jumpType=null;resetCamera();},enterLobby,leaveLobby,lobbyActive:()=>lobbyActive,hairState,debugDropHair:()=>dropPlayerHair(Math.max(1,hairHealAmount||HEALTH_RULES.bossRamMin)),debugPickHair:pickupPlayerHair,hairRules:HAIR_RULES,playerAppearance,togglePlayerInvisible,togglePlayerSkin,deferredReady:()=>deferredAssetsReady,leaderboard:{load:loadLeaderboard,submit:onRunFinished},version:'8.0'};
+        window.stadium={ready:true,scene,camera,renderer,controls,components,config:CONFIG,colliders,collisionAt:collidesAt,player,playerState,systemState,debugSetStamina,debugSetHealth,healthRules:HEALTH_RULES,resetGame,resetPlayer,setCameraPose,toggleView,tryJump,boss:()=>boss,bossState,states:STATE,state:()=>gameState,setState,faceTerminals,scanRules:SCAN_RULES,assetReport,assetConfig:ASSET_CONFIG,bossAI:BOSS_AI,bossStates:BOSS_STATE,setBossState,placeBoss,playerAttack:PLAYER_ATTACK,playerHit:PLAYER_HIT,startPlayerAttack,applyPlayerHit,playSfx,sfxNames:Object.keys(SFX_SYNTH),addShake,resetBossAI,triggerDeath,scanCandidate,showBoss,hideBoss,updateAdrenaline,teleport:(x,z)=>{player.root.position.set(x,groundHeightAt(x,z),z);player.planarVelocity.set(0,0,0);player.verticalVelocity=0;player.grounded=true;player.jumpType=null;resetCamera();},enterLobby,leaveLobby,lobbyActive:()=>lobbyActive,hairState,debugDropHair:()=>dropPlayerHair(Math.max(1,hairHealAmount||HEALTH_RULES.bossRamMin)),debugPickHair:pickupPlayerHair,hairRules:HAIR_RULES,playerAppearance,togglePlayerInvisible,togglePlayerSkin,deferredReady:()=>deferredAssetsReady,leaderboard:{load:loadLeaderboard,submit:onRunFinished},bossDifficulty,bossRamp:BOSS_RAMP,showToast,skinCycle:SKIN_CYCLE,version:'8.1'};
         syncStateUI();
         enterLobby(); // 场景就绪后先停在大厅，点「开始游戏」才交还控制权
         loading.classList.add('done');
@@ -8961,25 +9027,33 @@ THREE.PointerLockControls=PointerLockControls;
     leaderboardEl.addEventListener('click',event=>{if(event.target===leaderboardEl)closeLeaderboard();}); // 点击遮罩关闭
 
     // ===== 安装到桌面（PWA）=====
-    // 浏览器派发 beforeinstallprompt 即表示当前可安装。按钮只在电脑端、未安装、且未处理过时显示；
+    // 浏览器派发 beforeinstallprompt 即表示当前可安装。按钮只在电脑端、未安装时显示。
+    // 只有真正安装成功（appinstalled 事件，或已以独立窗口模式启动）才会永久消失；
+    // 用户在安装提示中点了「取消」只是本次收起，待浏览器再次判定可安装时会重新出现。
     // 触屏端不显示，移动端的「添加到主屏幕」由浏览器自行提供。
-    const installBtn=document.getElementById('installBtn'),INSTALL_DONE_KEY='run.install.done';
+    const installBtn=document.getElementById('installBtn'),INSTALL_KEY='run.install.installed';
     let installPrompt=null;
     function isStandalone(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;}
+    function isInstalled(){
+      if(isStandalone())return true;
+      try{return localStorage.getItem(INSTALL_KEY)==='1';}catch(error){return false;} // 隐私模式下不可读，视为未安装
+    }
     function syncInstallButton(){
-      let done=false;try{done=localStorage.getItem(INSTALL_DONE_KEY)==='1';}catch(error){/* 隐私模式下不可读，视为未处理 */}
-      if(installBtn)installBtn.hidden=!(installPrompt&&!isTouchDevice&&!isStandalone()&&!done);
+      if(installBtn)installBtn.hidden=!(installPrompt&&!isTouchDevice&&!isInstalled());
     }
     addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;syncInstallButton();});
     if(installBtn)installBtn.addEventListener('click',async()=>{
       if(!installPrompt)return;
-      installPrompt.prompt();
-      try{await installPrompt.userChoice;}catch(error){/* 用户直接关闭选择框时部分浏览器不返回结果 */}
-      installPrompt=null;
-      try{localStorage.setItem(INSTALL_DONE_KEY,'1');}catch(error){/* 隐私模式下不可写，下次仍会提示 */}
+      const prompt=installPrompt;
+      installPrompt=null; // 安装提示只能消费一次；后续可安装时浏览器会重新派发事件
+      prompt.prompt();
+      try{await prompt.userChoice;}catch(error){/* 用户直接关闭选择框时部分浏览器不返回结果 */}
       syncInstallButton();
     });
-    addEventListener('appinstalled',()=>{installPrompt=null;syncInstallButton();});
+    addEventListener('appinstalled',()=>{
+      try{localStorage.setItem(INSTALL_KEY,'1');}catch(error){/* 隐私模式下不可写，下次仍按独立窗口模式判定 */}
+      installPrompt=null;syncInstallButton();
+    });
     function toggleUI(){document.body.classList.toggle('ui-hidden');}
     document.getElementById('hideBtn').addEventListener('click',toggleUI);
     const controlledKeys=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight'];
@@ -9131,7 +9205,7 @@ THREE.PointerLockControls=PointerLockControls;
       touchAppearanceSync=()=>{
         if(!player)return;
         touchCloak.classList.toggle('on',player.invisible);
-        touchSkin.classList.toggle('on',player.skin===PLAYER_SKIN.COLOR);
+        touchSkin.classList.toggle('on',player.skin!==PLAYER_SKIN.DEFAULT);
         touchSkin.classList.toggle('locked',!player.partsModel);
       };
       touchAppearanceSync();
@@ -9142,7 +9216,7 @@ THREE.PointerLockControls=PointerLockControls;
         lobbyKeys.innerHTML='<div><dt>左摇杆</dt><dd>移动</dd></div><div><dt>右屏拖动</dt><dd>转向</dd></div>'+
           '<div><dt>加速</dt><dd>按住忍者跑</dd></div><div><dt>跳</dt><dd>跳跃</dd></div>'+
           '<div><dt>出拳</dt><dd>攻击</dd></div><div><dt>视角</dt><dd>切换</dd></div>'+
-          '<div><dt>换肤</dt><dd>分块配色</dd></div><div><dt>隐身</dt><dd>隐藏身体</dd></div>';
+          '<div><dt>换肤</dt><dd>配色 / 闪烁</dd></div><div><dt>隐身</dt><dd>隐藏身体</dd></div>';
       }
       const lobbyMeta=document.querySelector('.lobby-meta');
       if(lobbyMeta)lobbyMeta.innerHTML='<span>单人追逃</span><span>触屏端</span>';
