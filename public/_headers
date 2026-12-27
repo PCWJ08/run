@@ -17,3 +17,7 @@
 
 /share.jpg
   Cache-Control: public, max-age=604800
+
+# 排行榜接口：始终返回最新数据，禁止任何一层缓存
+/api/*
+  Cache-Control: no-store

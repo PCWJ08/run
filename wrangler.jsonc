@@ -3,12 +3,19 @@
   "name": "run",
   "compatibility_date": "2026-12-01",
 
-  // 纯静态站点：public/ 直接由 Cloudflare 边缘节点分发，不经过 Worker。
-  // 游戏没有任何服务端逻辑（无排行榜、无存档），所以不声明 main，
-  // 请求不会触发 Worker 调用，既省额度也少一跳延迟。
+  // 排行榜 Worker：只接管 /api/* 请求；其余路径仍由边缘节点直接分发 public/ 静态资源，
+  // 请求不触发 Worker 调用，既省额度也少一跳延迟。
+  "main": "worker/index.js",
   "assets": {
-    "directory": "./public"
+    "directory": "./public",
+    "run_worker_first": ["/api/*"]
   },
+
+  // 排行榜存储。id 填 KV 命名空间 ID，创建命令：
+  //   npx wrangler kv namespace create LEADERBOARD
+  "kv_namespaces": [
+    { "binding": "LEADERBOARD", "id": "REPLACE_WITH_KV_NAMESPACE_ID" }
+  ],
 
   "observability": {
     "enabled": true
