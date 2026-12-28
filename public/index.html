@@ -238,12 +238,19 @@
     .lobby-hint b{font-weight:500;color:rgba(241,236,223,.88)}
     @keyframes lobbyBreath{0%,100%{opacity:.42}50%{opacity:1}}
 
-    /* ===== 署名：固定在画面正下方，层级高于所有界面层；点击前往作者网站 ===== */
-    .signature{position:fixed;left:50%;bottom:5px;transform:translateX(-50%);z-index:28;margin:0;
-      font-size:8px;font-weight:500;letter-spacing:.24em;text-indent:.24em;white-space:nowrap;text-decoration:none;
-      color:rgba(241,236,223,.34);pointer-events:auto;text-shadow:0 1px 6px rgba(0,0,0,.6);transition:color .18s}
-    .signature:hover,.signature:focus-visible{color:rgba(241,236,223,.8)}
-    .signature:focus-visible{outline:1px solid var(--red);outline-offset:4px}
+    /* ===== 署名：固定在画面正下方，层级高于所有界面层；点击前往作者网站 =====
+       默认只显示文字，鼠标靠近（或键盘聚焦）时浮现胶囊轮廓；
+       触屏没有悬停，改为常显淡轮廓提示可点，并加大内边距保证点击高度不低于 32px。
+       左内边距多出 .24em，补偿 letter-spacing 造成的末尾字距，让文字在胶囊内真正居中。 */
+    .signature{position:fixed;left:50%;bottom:5px;transform:translateX(-50%);z-index:28;margin:0;padding:5px 12px 5px calc(12px + .24em);
+      font-size:8px;font-weight:500;letter-spacing:.24em;white-space:nowrap;text-decoration:none;
+      color:rgba(241,236,223,.34);pointer-events:auto;text-shadow:0 1px 6px rgba(0,0,0,.6);
+      border:1px solid transparent;border-radius:999px;-webkit-tap-highlight-color:transparent;
+      transition:color .18s,border-color .18s,background .18s}
+    .signature:hover,.signature:focus-visible{color:rgba(241,236,223,.92);border-color:rgba(241,236,223,.5);background:rgba(17,18,14,.72);text-shadow:none}
+    .signature:focus-visible{outline:1px solid var(--red);outline-offset:3px}
+    body.touch .signature{font-size:9px;line-height:1.2;padding:10px 16px 10px calc(16px + .24em);bottom:4px;border-color:rgba(241,236,223,.22)}
+    body.touch .signature:active{color:var(--paper);border-color:rgba(241,236,223,.8);background:rgba(17,18,14,.8)}
 
     /* 轻提示：顶部居中、左侧红条，用于一次性幽默提示（如 Boss 穿墙），自动淡出 */
     .toast{position:fixed;left:50%;top:46px;transform:translate(-50%,-6px);z-index:27;padding:8px 14px;border-left:2px solid var(--red);
@@ -287,7 +294,7 @@
     .touch-actions button.locked{opacity:.4}
 
     /* 触屏下体力/生命条收到底部中间，避开摇杆与动作组；底部留出签名位置 */
-    body.touch .bottom-bar{left:172px;right:258px;bottom:0;background:none;border-top:0;justify-content:center;padding:0 0 20px}
+    body.touch .bottom-bar{left:172px;right:258px;bottom:0;background:none;border-top:0;justify-content:center;padding:0 0 38px} /* 底部留出胶囊署名的位置 */
     body.touch .vitals{width:min(300px,34vw);min-width:0}
     /* 「隐藏界面」依赖键盘 H 键，触屏下无法恢复，隐藏该入口避免误触 */
     body.touch #hideBtn{display:none}
@@ -329,7 +336,7 @@
       .roam-hint{grid-column:1/-1;grid-row:2;justify-self:start}
       .status{gap:12px}.status #viewModeLabel{display:none}
       /* 为底部签名让出位置，避免与折行的按键提示重叠 */
-      .bottom-bar{flex-wrap:wrap;gap:7px 16px;padding:7px 12px 20px}
+      .bottom-bar{flex-wrap:wrap;gap:7px 16px;padding:7px 12px 30px}
       .help{order:2;width:100%;gap:5px 11px}
       .vitals{order:1;width:100%;min-width:0}
       .lock-hint{left:12px;bottom:118px}
