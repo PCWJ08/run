@@ -120,6 +120,7 @@ export class Leaderboard {
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS entries (
         id       TEXT PRIMARY KEY,
+        dev      TEXT UNIQUE,
         score    INTEGER NOT NULL,
         time_ms  INTEGER NOT NULL,
         region   TEXT NOT NULL,
@@ -127,6 +128,12 @@ export class Leaderboard {
       );
       CREATE INDEX IF NOT EXISTS idx_rank ON entries (score DESC, time_ms ASC, ts ASC);
     `);
+    // 迁移：旧表没有 dev 列（每局一行，会重复占榜）。补列后旧记录无法归属设备，清空重新计。
+    const columns = this.sql.exec(`PRAGMA table_info(entries)`).toArray().map((column) => column.name);
+    if (!columns.includes('dev')) {
+      this.sql.exec(`ALTER TABLE entries ADD COLUMN dev TEXT`);
+      this.sql.exec(`DELETE FROM entries`);
+    }
   }
 
   async fetch(request) {
@@ -171,19 +178,45 @@ export class Leaderboard {
     if (!Number.isInteger(score) || score <= 0 || score > MAX_SCORE) return json({ ok: false, error: '分数无效' }, 400);
     if (!Number.isFinite(timeMs) || timeMs < 0 || timeMs > MAX_TIME_MS) return json({ ok: false, error: '用时无效' }, 400);
 
-    const entry = { id: randomId(), score, timeMs: Math.round(timeMs), region: resolveRegion(request.cf), ts: Date.now() };
-    this.sql.exec(`INSERT INTO entries (id, score, time_ms, region, ts) VALUES (?, ?, ?, ?, ?)`,
-      entry.id, entry.score, entry.timeMs, entry.region, entry.ts);
+    // 设备号：客户端随机生成并持久化；无法读取本地存储时退回按 IP 归并——同一设备 / 同一 IP 只占一行
+    const rawDev = typeof (payload && payload.dev) === 'string' ? payload.dev : '';
+    const dev = /^[a-z0-9]{8,64}$/i.test(rawDev) ? rawDev : 'ip:' + ip;
+
+    const existing = this.sql.exec(`SELECT id, score, time_ms FROM entries WHERE dev = ?`, dev).toArray()[0];
+    if (existing) {
+      // 只保留该设备的最好成绩：更高分，或同分但用时更短
+      const better = score > existing.score || (score === existing.score && timeMs < existing.time_ms);
+      if (!better) {
+        const rank = this.rankOf(existing.id, existing.score, existing.time_ms);
+        const total = this.sql.exec(`SELECT COUNT(*) AS n FROM entries`).one().n;
+        return json({ ok: true, id: existing.id, rank, total, kept: 'best' });
+      }
+      this.sql.exec(`UPDATE entries SET score = ?, time_ms = ?, region = ?, ts = ? WHERE dev = ?`,
+        score, Math.round(timeMs), resolveRegion(request.cf), Date.now(), dev);
+    } else {
+      this.sql.exec(`INSERT INTO entries (id, dev, score, time_ms, region, ts) VALUES (?, ?, ?, ?, ?, ?)`,
+        randomId(), dev, score, Math.round(timeMs), resolveRegion(request.cf), Date.now());
+    }
     // 只保留前 BOARD_LIMIT 名；被挤出的记录直接删除
     this.sql.exec(
       `DELETE FROM entries WHERE id NOT IN (SELECT id FROM entries ORDER BY score DESC, time_ms ASC, ts ASC LIMIT ?)`, BOARD_LIMIT
     );
-    const rank = this.sql.exec(
-      `SELECT COUNT(*) AS n FROM entries WHERE score > ? OR (score = ? AND (time_ms < ? OR (time_ms = ? AND ts <= ?)))`,
-      entry.score, entry.score, entry.timeMs, entry.timeMs, entry.ts
-    ).one().n;
+    const row = this.sql.exec(`SELECT id, score, time_ms FROM entries WHERE dev = ?`, dev).one();
+    const rank = this.rankOf(row.id, row.score, row.time_ms);
     const total = this.sql.exec(`SELECT COUNT(*) AS n FROM entries`).one().n;
-    return json({ ok: true, id: entry.id, rank: rank || null, total });
+    return json({ ok: true, id: row.id, rank, total });
+  }
+
+  // 名次 = 排在它前面的条数 + 1（分数高者在前；同分用时短者在前；再按时间先后）
+  rankOf(id, score, timeMs) {
+    const row = this.sql.exec(
+      `SELECT ts FROM entries WHERE id = ?`, id
+    ).one();
+    const rank = this.sql.exec(
+      `SELECT COUNT(*) AS n FROM entries WHERE score > ? OR (score = ? AND (time_ms < ? OR (time_ms = ? AND ts < ?)))`,
+      score, score, timeMs, timeMs, row.ts
+    ).one().n;
+    return rank + 1;
   }
 }
 

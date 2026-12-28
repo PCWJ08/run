@@ -8659,6 +8659,19 @@ THREE.PointerLockControls=PointerLockControls;
     const gameRank=document.getElementById('gameRank'),gameRankStatus=document.getElementById('gameRankStatus'),gameRankList=document.getElementById('gameRankList');
     // 请求序号：只采纳最后一次发起的请求结果，避免快速开关时旧响应覆盖新内容
     let leaderboardRequest=0;
+    // 设备号：随机生成一次并持久化，随成绩提交；服务端按它归并——同一设备只保留最高分。
+    // 隐私模式下 localStorage 不可用时返回空串，服务端会退回按 IP 归并。
+    function leaderboardDeviceId(){
+      try{
+        const KEY='run.device.id';
+        let id=localStorage.getItem(KEY);
+        if(!id){
+          id=[...crypto.getRandomValues(new Uint8Array(12))].map(byte=>byte.toString(16).padStart(2,'0')).join('');
+          localStorage.setItem(KEY,id);
+        }
+        return id;
+      }catch(error){return '';}
+    }
     function formatDuration(ms){
       const total=Math.max(0,Math.floor((ms||0)/1000));
       return String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');
@@ -8705,7 +8718,7 @@ THREE.PointerLockControls=PointerLockControls;
       if(!(score>0))return;
       gameRank.hidden=false;gameRankStatus.className='game-rank-status';gameRankStatus.textContent='正在提交成绩…';
       try{
-        const result=await requestLeaderboard({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({score:Math.floor(score),timeMs:Math.round(battleElapsedMs)})});
+        const result=await requestLeaderboard({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({score:Math.floor(score),timeMs:Math.round(battleElapsedMs),dev:leaderboardDeviceId()})});
         const data=await requestLeaderboard({cache:'no-store'});
         gameRankStatus.className='game-rank-status ok';
         gameRankStatus.textContent=result.rank?'成绩已提交 · 全球第 '+result.rank+' 名'+(result.total?' / 共 '+result.total+' 名':''):'成绩已提交 · 未进入前 '+((data.entries||[]).length||100)+' 名';
