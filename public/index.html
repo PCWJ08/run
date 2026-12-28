@@ -4,16 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0b121c" />
-  <title>正午田径场</title>
-  <meta name="description" content="正午田径场：一款第三人称 3D 追逃小游戏。你在学校河道私自路亚被保安大叔发现，刷脸进入操场后想办法别被他撞到。Three.js 驱动，浏览器直接游玩。">
+  <title>阳光乐跑</title>
+  <meta name="description" content="阳光乐跑：一款第三人称 3D 追逃小游戏。你在学校河道私自路亚被保安大叔发现，刷脸进入操场后想办法别被他撞到。Three.js 驱动，浏览器直接游玩。">
   <!-- 转发到微信 / 群聊时卡片用的标题与摘要 -->
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="正午田径场">
-  <meta property="og:title" content="正午田径场">
+  <meta property="og:site_name" content="阳光乐跑">
+  <meta property="og:title" content="阳光乐跑">
   <meta property="og:description" content="第三人称 3D 追逃小游戏：刷脸进入操场，别被保安大叔撞到。">
   <meta property="og:image" content="https://run.weidenglu.com/share.jpg">
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="正午田径场">
+  <meta name="twitter:title" content="阳光乐跑">
   <meta name="twitter:image" content="https://run.weidenglu.com/share.jpg">
   <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20fill='%2311120e'/%3E%3Crect%20x='10'%20y='14'%20width='6'%20height='36'%20fill='%23c34b35'/%3E%3C/svg%3E">
   <link rel="manifest" href="manifest.json">
@@ -395,7 +395,7 @@
   <div class="adrenaline" id="adrenaline"><i></i></div>
   <div class="interface" id="interface">
     <header class="topbar">
-      <div class="brand"><i class="brand-mark"></i><h1>正午田径场</h1><p>杭州电子科技大学</p></div>
+      <div class="brand"><i class="brand-mark"></i><h1>阳光乐跑</h1><p>杭州电子科技大学</p></div>
       <div class="roam-hint" id="roamHint"><span>目标</span><b>前往操场左侧的刷脸机</b></div>
       <div class="battle-meta" id="battleMeta">
         <div class="battle-timer" id="battleTimer" hidden aria-label="追逐计时"><span>计时</span><strong id="battleTimerValue">00:00</strong></div>
@@ -437,7 +437,7 @@
        视觉沿用游戏内同一套变量与零圆角/红条/细线语言，保证进出大厅不违和。 -->
   <section class="lobby" id="lobby" aria-label="游戏大厅">
     <header class="lobby-top">
-      <div class="lobby-brand"><i class="brand-mark"></i><h2>正午田径场</h2><p>杭州电子科技大学</p></div>
+      <div class="lobby-brand"><i class="brand-mark"></i><h2>阳光乐跑</h2><p>杭州电子科技大学</p></div>
       <div class="lobby-meta"><span>单人追逃</span><span>电脑端</span></div>
     </header>
     <div class="lobby-bottom">
@@ -510,7 +510,7 @@
   <a class="signature" href="https://weidenglu.com" target="_blank" rel="noopener">未登录 · 亲署</a>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <section class="loading-screen" id="loading" aria-live="polite">
-    <div class="load-brand"><strong>正午田径场</strong><span>杭州电子科技大学</span></div>
+    <div class="load-brand"><strong>阳光乐跑</strong><span>杭州电子科技大学</span></div>
     <div class="loader">
       <div class="progress-row"><span id="loadLabel">正在布置场地</span></div>
       <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
@@ -7291,7 +7291,7 @@ THREE.PointerLockControls=PointerLockControls;
       // 场地侧矮墙和分段广告板。
       box(group,[111,.62,.28],[0,.31,-48.75],dark);
       const adTex=canvasTexture(768,80,(ctx,w,h)=>{
-        ctx.fillStyle='#253e50';ctx.fillRect(0,0,w,h);ctx.fillStyle='#9db6c0';ctx.font='400 28px Microsoft YaHei, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('正午田径场  ·  400 米标准跑道',w/2,h/2);
+        ctx.fillStyle='#253e50';ctx.fillRect(0,0,w,h);ctx.fillStyle='#9db6c0';ctx.font='400 28px Microsoft YaHei, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('阳光乐跑  ·  400 米标准跑道',w/2,h/2);
       });
       const ad=new THREE.Mesh(new THREE.PlaneGeometry(31,.54),new THREE.MeshStandardMaterial({map:adTex,roughness:.8,emissive:0x172b37,emissiveIntensity:.35}));ad.position.set(0,.34,-48.595);group.add(ad);
       const practical=material(0xc6d3cd,.45,.05); // 正午：看台灯带与补光全部关闭，只留造型

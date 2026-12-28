@@ -1,5 +1,5 @@
 /**
- * 正午田径场 · 排行榜 Worker
+ * 阳光乐跑 · 排行榜 Worker
  *
  *   GET  /api/leaderboard?limit=50   读取榜单（默认前 50 名，最多 100 名）
  *   POST /api/leaderboard            提交成绩，请求体 { score: 整数, timeMs: 毫秒 }

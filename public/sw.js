@@ -1,5 +1,5 @@
-/* 正午田径场 · 页面导航走网络优先（更新即时可见），图标 / 截图缓存优先；排行榜接口直连不缓存 */
-const CACHE = 'noon-track-v1';
+/* 阳光乐跑 · 页面导航走网络优先（更新即时可见），图标 / 截图缓存优先；排行榜接口直连不缓存 */
+const CACHE = 'sunny-run-v1';
 
 self.addEventListener('install', () => self.skipWaiting());
 

@@ -2,7 +2,7 @@
   "name": "run",
   "version": "8.0.0",
   "private": true,
-  "description": "正午田径场：第三人称 3D 追逃小游戏，带全球排行榜",
+  "description": "阳光乐跑：第三人称 3D 追逃小游戏，带全球排行榜",
   "license": "MIT",
   "type": "module",
   "scripts": {
