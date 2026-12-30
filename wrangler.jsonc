@@ -3,8 +3,8 @@
   "name": "run",
   "compatibility_date": "2026-12-01",
 
-  // 排行榜 Worker：只接管 /api/* 请求；其余路径仍由边缘节点直接分发 public/ 静态资源，
-  // 请求不触发 Worker 调用，既省额度也少一跳延迟。
+  // 排行榜服务只接管 /api/*；其余路径由边缘节点直接分发 public/ 静态资源，
+  // 静态请求不触发脚本执行，降低调用开销与响应延迟。
   "main": "worker/index.js",
   "assets": {
     "directory": "./public",
@@ -12,8 +12,8 @@
     "run_worker_first": ["/api/*"]
   },
 
-  // 榜单存储在 Durable Object（SQLite）中。绑定与迁移都在这里声明，
-  // 部署时由 Cloudflare 自动创建，不需要在控制台手动建任何资源或填写 ID。
+  // 榜单数据存放在单个状态化 SQLite 实例中；绑定与迁移在此声明，
+  // 部署时由托管平台自动创建，无需手动配置存储资源或填写实例 ID。
   "durable_objects": {
     "bindings": [
       { "name": "BOARD", "class_name": "Leaderboard" }

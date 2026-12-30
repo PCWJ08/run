@@ -1,18 +1,19 @@
 /**
- * 阳光乐跑 · 排行榜 Worker
+ * 阳光乐跑 · 排行榜服务
  *
- *   GET  /api/leaderboard?limit=50   读取榜单（默认前 50 名，最多 100 名）
- *   POST /api/leaderboard            提交成绩，请求体 { score: 整数, timeMs: 毫秒 }
+ *   GET  /api/leaderboard?dev=<设备号>&limit=<数量>   读取榜单（默认返回全部上榜记录，最多 100 条）
+ *   POST /api/leaderboard                            提交成绩，请求体 { score, timeMs, dev }
  *
- * 架构：入口 Worker 只做路由与响应头，榜单数据存放在一个 Durable Object（SQLite）中。
- * Durable Object 对同一实例的请求串行执行，并发提交不会互相覆盖；数据表在首次访问时自动建立。
+ * 架构：入口只负责路由与响应头，榜单数据集中存放在单个状态化 SQLite 实例中；
+ * 同一实例的请求串行执行，并发提交不会互相覆盖，数据表在首次访问时自动建立。
+ * GET 携带设备号时额外返回该设备的名次（self），并在对应条目上标记 mine；设备号不会出现在响应中。
  *
- * 隐私：玩家 IP 仅在内存中用于限流，不落盘；落盘的只有 Cloudflare 边缘解析出的「国家 · 地区」文本。
- * 说明：分数由客户端上报，服务端只做范围校验与限流，适用于 demo 级别的排行榜，不防范刻意作弊。
+ * 隐私：请求来源地址仅驻留内存用于限流，不落盘；持久化的只有边缘节点解析出的地区文本。
+ * 说明：分数由客户端上报，服务端仅做范围校验与频率限制，适用于非对抗性排行榜。
  */
 
 const BOARD_LIMIT = 100;
-const DEFAULT_TOP = 50;
+const DEFAULT_TOP = BOARD_LIMIT;
 const RATE_LIMIT = 6;
 const MAX_SCORE = 1000000;
 const MAX_TIME_MS = 24 * 60 * 60 * 1000;
@@ -51,7 +52,7 @@ const COUNTRY_ZH = Object.freeze({
   UY: '乌拉圭', UZ: '乌兹别克斯坦', VE: '委内瑞拉', VN: '越南', YE: '也门', ZA: '南非', ZM: '赞比亚', ZW: '津巴布韦',
 });
 
-// ISO 3166-2:CN 省级行政区代码 → 中文。Cloudflare 的 regionCode 对中国返回该代码后缀。
+// ISO 3166-2:CN 省级行政区代码 → 中文。边缘节点对中国大陆请求返回该代码后缀。
 const CN_REGION_ZH = Object.freeze({
   BJ: '北京', TJ: '天津', HE: '河北', SX: '山西', NM: '内蒙古', LN: '辽宁', JL: '吉林', HL: '黑龙江', SH: '上海', JS: '江苏',
   ZJ: '浙江', AH: '安徽', FJ: '福建', JX: '江西', SD: '山东', HA: '河南', HB: '湖北', HN: '湖南', GD: '广东', GX: '广西',
@@ -84,7 +85,7 @@ const CITY_ZH = Object.freeze({
   Toronto: '多伦多', Vancouver: '温哥华', Moscow: '莫斯科', Dubai: '迪拜', Mumbai: '孟买', 'New Delhi': '新德里', Bangkok: '曼谷',
 });
 
-// 把 Cloudflare 的地理信息拼成「国家 · 省份 · 城市」；中国与港澳台翻译到中文，其他国家翻译国名并尽量翻译城市。
+// 将边缘节点提供的地理字段拼成「国家 · 省份 · 城市」；中国与港澳台统一使用中文名称，其余地区优先译为中文。
 export function resolveRegion(cf) {
   if (!cf || !cf.country) return '未知地区';
   const country = String(cf.country).toUpperCase();
@@ -128,7 +129,7 @@ export class Leaderboard {
       );
       CREATE INDEX IF NOT EXISTS idx_rank ON entries (score DESC, time_ms ASC, ts ASC);
     `);
-    // 迁移：旧表没有 dev 列（每局一行，会重复占榜）。补列后旧记录无法归属设备，清空重新计。
+    // 历史迁移：旧表缺少 dev 列（每局独立一行，导致重复占榜）。补列后旧记录无法归属设备，清空重建。
     const columns = this.sql.exec(`PRAGMA table_info(entries)`).toArray().map((column) => column.name);
     if (!columns.includes('dev')) {
       this.sql.exec(`ALTER TABLE entries ADD COLUMN dev TEXT`);
@@ -144,15 +145,26 @@ export class Leaderboard {
     return json({ ok: false, error: 'Method Not Allowed' }, 405);
   }
 
-  // 分数高者在前；同分时用时短者在前（躲避得分占比更高）；再按提交时间先后
+  // 排序规则：分数高者在前；同分时用时短者在前（躲避得分占比更高）；再按提交时间先后
   list(url) {
     const requested = Number(url.searchParams.get('limit'));
     const limit = Math.min(BOARD_LIMIT, Math.max(1, Number.isInteger(requested) && requested > 0 ? requested : DEFAULT_TOP));
+    const rawDev = url.searchParams.get('dev') || '';
+    const dev = /^[a-z0-9]{8,64}$/i.test(rawDev) ? rawDev : '';
     const rows = this.sql.exec(
-      `SELECT id, score, time_ms, region, ts FROM entries ORDER BY score DESC, time_ms ASC, ts ASC LIMIT ?`, limit
+      `SELECT id, dev, score, time_ms, region, ts FROM entries ORDER BY score DESC, time_ms ASC, ts ASC LIMIT ?`, limit
     ).toArray();
-    const entries = rows.map((row, index) => ({ rank: index + 1, id: row.id, score: row.score, timeMs: row.time_ms, region: row.region, ts: row.ts }));
-    return json({ ok: true, entries });
+    let self = null;
+    const entries = rows.map((row, index) => {
+      const entry = { rank: index + 1, id: row.id, score: row.score, timeMs: row.time_ms, region: row.region, ts: row.ts };
+      if (dev && row.dev === dev) {
+        entry.mine = true;
+        self = entry;
+      }
+      return entry;
+    });
+    const total = this.sql.exec(`SELECT COUNT(*) AS n FROM entries`).one().n;
+    return json({ ok: true, entries, total, self });
   }
 
   async submit(request) {
@@ -164,7 +176,7 @@ export class Leaderboard {
       hit.count++;
     } else {
       this.hits.set(ip, { minute, count: 1 });
-      if (this.hits.size > 5000) this.hits.clear(); // 防止长期运行后无限增长
+      if (this.hits.size > 5000) this.hits.clear(); // 限制限流索引的内存占用
     }
 
     let payload;
@@ -178,7 +190,7 @@ export class Leaderboard {
     if (!Number.isInteger(score) || score <= 0 || score > MAX_SCORE) return json({ ok: false, error: '分数无效' }, 400);
     if (!Number.isFinite(timeMs) || timeMs < 0 || timeMs > MAX_TIME_MS) return json({ ok: false, error: '用时无效' }, 400);
 
-    // 设备号：客户端随机生成并持久化；无法读取本地存储时退回按 IP 归并——同一设备 / 同一 IP 只占一行
+    // 设备号由客户端随机生成并持久化；存储不可用时按来源地址归并，确保同一设备只占一行
     const rawDev = typeof (payload && payload.dev) === 'string' ? payload.dev : '';
     const dev = /^[a-z0-9]{8,64}$/i.test(rawDev) ? rawDev : 'ip:' + ip;
 
@@ -197,7 +209,7 @@ export class Leaderboard {
       this.sql.exec(`INSERT INTO entries (id, dev, score, time_ms, region, ts) VALUES (?, ?, ?, ?, ?, ?)`,
         randomId(), dev, score, Math.round(timeMs), resolveRegion(request.cf), Date.now());
     }
-    // 只保留前 BOARD_LIMIT 名；被挤出的记录直接删除
+    // 仅保留前 BOARD_LIMIT 名，超出排名的记录移除
     this.sql.exec(
       `DELETE FROM entries WHERE id NOT IN (SELECT id FROM entries ORDER BY score DESC, time_ms ASC, ts ASC LIMIT ?)`, BOARD_LIMIT
     );
@@ -232,7 +244,7 @@ export default {
       headers.set('Cache-Control', 'no-store');
       return new Response(result.body, { status: result.status, headers });
     }
-    // run_worker_first 只放行 /api/*，正常不会走到这里；保留静态资源回退以便本地调试
+    // 路由仅放行 /api/*；保留静态资源回退，便于本地调试
     return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not Found', { status: 404, headers: CORS_HEADERS });
   },
 };

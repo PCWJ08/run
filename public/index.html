@@ -173,12 +173,19 @@
     .lb-rank.top{color:var(--red);font-weight:500}
     .lb-score{color:var(--paper);font-weight:500}
     .lb-time{color:var(--muted)}
-    .lb-table tr.me td{background:rgba(195,75,53,.16)}
+    .lb-table tr.me td{background:rgba(195,75,53,.2);color:var(--paper)}
+    .lb-table tr.me td:first-child{box-shadow:inset 2px 0 0 var(--red)}
+    .lb-me{display:inline-block;margin-right:8px;padding:1px 5px;border:1px solid var(--red);
+      font-size:9px;font-weight:500;line-height:1.4;letter-spacing:.14em;color:var(--paper);vertical-align:1px}
+    .lb-self{margin:0 0 14px;padding:6px 0 6px 12px;border-left:2px solid var(--red);
+      font-size:11px;letter-spacing:.1em;color:rgba(241,236,223,.76)}
+    .lb-self b{font-size:13px;font-weight:600;color:var(--paper);font-variant-numeric:tabular-nums}
     .lb-status{padding:14px 0 4px;font-size:11px;line-height:1.7;letter-spacing:.06em;color:var(--muted)}
     .lb-foot{margin:16px 0 0;font-size:9px;letter-spacing:.12em;color:rgba(241,236,223,.4)}
 
     .loading-screen{position:fixed;inset:0;z-index:20;background:#0c0d09;display:flex;align-items:flex-end;justify-content:flex-start;padding:0 8vw 13vh;transition:opacity .5s ease,visibility .5s}
     .loading-screen.done{opacity:0;visibility:hidden;pointer-events:none;display:none}
+    .loader-retry{pointer-events:auto;cursor:pointer;margin-left:14px;padding:4px 12px;border:1px solid var(--line);background:none;color:var(--paper);font:500 11px var(--font);letter-spacing:.1em}
     .load-brand{position:absolute;left:36px;top:30px;display:flex;align-items:baseline;gap:12px}
     .load-brand strong{font-size:14px;font-weight:600;letter-spacing:.12em;color:var(--paper)}
     .load-brand span{font-size:9px;letter-spacing:.06em;color:var(--muted)}
@@ -261,7 +268,7 @@
     body.touch .signature{font-size:9px;line-height:1.2;padding:10px 16px 10px calc(16px + .24em);bottom:4px;border-color:rgba(241,236,223,.22)}
     body.touch .signature:active{color:var(--paper);border-color:rgba(241,236,223,.8);background:rgba(17,18,14,.8)}
 
-    /* 轻提示：顶部居中、左侧红条，用于一次性幽默提示（如 Boss 穿墙），自动淡出 */
+    /* 轻提示：顶部居中、左侧红条，用于一次性机制提示（如 Boss 穿墙），自动淡出 */
     .toast{position:fixed;left:50%;top:46px;transform:translate(-50%,-6px);z-index:27;padding:8px 14px;border-left:2px solid var(--red);
       background:rgba(17,18,14,.9);font-size:10px;letter-spacing:.08em;color:rgba(241,236,223,.92);white-space:nowrap;
       opacity:0;pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.5);transition:opacity .3s ease,transform .3s ease}
@@ -484,7 +491,7 @@
         <button type="button" class="lb-close" id="leaderboardClose" aria-label="关闭排行榜">×</button>
       </div>
       <div id="leaderboardBody"></div>
-      <p class="lb-foot">成绩按最终分数排序 · 地区由网络出口自动解析</p>
+      <p class="lb-foot">成绩按最终分数排序 ·「我」标记你的成绩 · 地区由网络出口自动解析</p>
     </div>
   </section>
   <!-- 触屏操控层：仅 body.touch 时显示。摇杆写入 keys 等价键位，视角区直接驱动相机朝向，
@@ -528,7 +535,7 @@
     <div class="loader-foot" id="loaderFoot">资源加载中</div>
   </section>
 
-  <!-- three.js 与控制器脚本内嵌；模型走相对路径外部加载，需通过 http(s) 访问（本地用 Live Server 等静态服务器）。 -->
+  <!-- three.js 与控制器内联于本文件；模型以相对路径外部加载，需通过 HTTP(S) 或应用包内 ms-appx-web 协议访问。 -->
   <section class="scan-panel" id="scanPanel" hidden>
     <span class="scan-label">正在刷脸</span>
     <div class="scan-track"><div class="scan-fill" id="scanFill"></div></div>
@@ -16709,7 +16716,7 @@
         }
       });
     }));
-    assetReport.files.sort();
+    assetReport.files = Array.from(new Set(assetReport.files)).sort();
     return assets;
   }
   const CONFIG = Object.freeze({
@@ -16723,7 +16730,7 @@
   const loading = document.getElementById("loading");
   const progressFill = document.getElementById("progressFill");
   const loadLabel = document.getElementById("loadLabel");
-  const isTouchDevice = new URLSearchParams(location.search).has("touch") || matchMedia("(pointer:coarse)").matches && !matchMedia("(any-pointer:fine)").matches || matchMedia("(hover:none)").matches;
+  const isTouchDevice = new URLSearchParams(location.search).has("touch") || matchMedia("(pointer:coarse)").matches && !matchMedia("(any-pointer:fine)").matches || matchMedia("(hover:none)").matches && matchMedia("(pointer:coarse)").matches;
   const MAX_PIXEL_RATIO = isTouchDevice ? 1 : 1.5;
   if (isTouchDevice) document.body.classList.add("touch");
   const scene = new THREE.Scene();
@@ -17999,13 +18006,29 @@
   }
   const BOSS_CONFIG = Object.freeze({ height: 2.15, position: [0, 0] });
   let boss = null;
+  // 模型资源不可用时的降级对手：保证追逃流程完整进行，避免剧情阶段阻塞
+  function createFallbackBossModel() {
+    const group = new THREE.Group();
+    const uniform = material(0x263544, 0.85), skin = material(0xd9a57c, 0.9), dark = material(0x111820, 0.9), red = material(0xb62a1e, 0.55);
+    box(group, [0.58, 0.82, 0.34], [0, 1.32, 0], uniform);
+    box(group, [0.26, 0.26, 0.26], [0, 1.92, 0], skin);
+    box(group, [0.32, 0.08, 0.34], [0, 2.08, 0], dark);
+    box(group, [0.36, 0.06, 0.12], [0, 2.04, 0.22], dark);
+    cylinderBetween(group, [-0.2, 0.9, 0], [-0.22, 0.05, 0], 0.11, dark);
+    cylinderBetween(group, [0.2, 0.9, 0], [0.22, 0.05, 0], 0.11, dark);
+    cylinderBetween(group, [-0.34, 1.65, 0], [-0.42, 1.0, 0.1], 0.09, uniform);
+    cylinderBetween(group, [0.34, 1.65, 0], [0.42, 1.0, 0.1], 0.09, uniform);
+    box(group, [0.62, 0.08, 0.36], [0, 0.88, 0], dark);
+    box(group, [0.14, 0.14, 0.02], [0, 1.32, 0.18], red);
+    return group;
+  }
   function createBoss(assets) {
     const modelAsset = assets.get(assetUrl("boss", ASSET_CONFIG.boss.model));
-    if (!modelAsset) throw new Error("缺少 boss.glb，无法创建 Boss");
-    const clips = bindActionClips("boss", assets);
+    if (!modelAsset) console.warn("[assets] 缺少 boss.glb，改用简化保安模型");
+    const clips = modelAsset ? bindActionClips("boss", assets) : {};
     const root = new THREE.Group();
     root.name = "Boss_SecurityGuard";
-    const model = modelAsset.scene;
+    const model = modelAsset ? modelAsset.scene : createFallbackBossModel();
     model.name = "BossMeshAndSkeleton";
     root.add(model);
     const bodyMaterials = [];
@@ -19105,12 +19128,26 @@
     if (!entries.length) return '<p class="lb-status">榜上还没有人。撑过第一次冲刺，你就是第一名。</p>';
     const rows = entries.map((entry, index) => {
       const rank = entry.rank || index + 1;
-      return "<tr" + (highlightId && entry.id === highlightId ? ' class="me"' : "") + '><td class="lb-rank' + (rank <= 3 ? " top" : "") + '">' + String(rank).padStart(2, "0") + "</td><td>" + escapeHtml(entry.region || "未知地区") + '</td><td class="num lb-score">' + formatScore(entry.score) + '</td><td class="num lb-time">' + formatDuration(entry.timeMs) + "</td></tr>";
+      const mine = !!(entry.mine || (highlightId && entry.id === highlightId));
+      const tag = mine ? '<span class="lb-me">我</span>' : "";
+      return "<tr" + (mine ? ' class="me"' : "") + '><td class="lb-rank' + (rank <= 3 ? " top" : "") + '">' + String(rank).padStart(2, "0") + "</td><td>" + tag + escapeHtml(entry.region || "未知地区") + '</td><td class="num lb-score">' + formatScore(entry.score) + '</td><td class="num lb-time">' + formatDuration(entry.timeMs) + "</td></tr>";
     }).join("");
     return '<table class="lb-table"><thead><tr><th>#</th><th>地区</th><th class="num">分数</th><th class="num">用时</th></tr></thead><tbody>' + rows + "</tbody></table>";
   }
+  function renderSelfRank(data) {
+    const self = data && data.self;
+    if (!self) return '<p class="lb-status">榜上还没有你的成绩。完成一局后，这里会显示你的名次。</p>';
+    const total = data.total ? ' / 共 ' + data.total + ' 人' : '';
+    return '<p class="lb-self">我的排名 · <b>第 ' + self.rank + ' 名</b>' + total + '</p>';
+  }
+  function leaderboardUrl(options) {
+    const method = options && options.method ? String(options.method).toUpperCase() : 'GET';
+    if (method !== 'GET') return LEADERBOARD.endpoint;
+    const dev = leaderboardDeviceId();
+    return dev ? LEADERBOARD.endpoint + '?dev=' + encodeURIComponent(dev) : LEADERBOARD.endpoint;
+  }
   async function requestLeaderboard(options) {
-    const response = await fetch(LEADERBOARD.endpoint, options);
+    const response = await fetch(leaderboardUrl(options), options);
     if (!response.ok) throw new Error("HTTP " + response.status);
     return response.json();
   }
@@ -19120,11 +19157,13 @@
     try {
       const data = await requestLeaderboard({ cache: "no-store" });
       if (token !== leaderboardRequest) return;
-      leaderboardBody.innerHTML = renderLeaderboardTable(data.entries || [], null);
+      const entries = data.entries || [];
+      const self = data.self || entries.find((entry) => entry.mine) || null;
+      leaderboardBody.innerHTML = renderSelfRank(self ? { self, total: data.total } : data) + renderLeaderboardTable(entries, self && self.id);
     } catch (error) {
       if (token !== leaderboardRequest) return;
       console.warn("[leaderboard] 拉取失败", error);
-      leaderboardBody.innerHTML = '<p class="lb-status">排行榜暂时无法连接。<br>本地预览或尚未部署 Worker 时不会保存成绩。</p>';
+      leaderboardBody.innerHTML = '<p class="lb-status">排行榜暂时无法连接。<br>本地预览或尚未部署榜单服务时不会保存成绩。</p>';
     }
   }
   function openLeaderboard() {
@@ -19146,10 +19185,20 @@
     gameRankStatus.textContent = "正在提交成绩…";
     try {
       const result = await requestLeaderboard({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ score: Math.floor(score), timeMs: Math.round(battleElapsedMs), dev: leaderboardDeviceId() }) });
-      const data = await requestLeaderboard({ cache: "no-store" });
+      const total = result.total || 0;
       gameRankStatus.className = "game-rank-status ok";
-      gameRankStatus.textContent = result.rank ? "成绩已提交 · 全球第 " + result.rank + " 名" + (result.total ? " / 共 " + result.total + " 名" : "") : "成绩已提交 · 未进入前 " + ((data.entries || []).length || 100) + " 名";
-      gameRankList.innerHTML = renderLeaderboardTable((data.entries || []).slice(0, LEADERBOARD.gameOverLimit), result.id);
+      gameRankStatus.textContent = result.rank
+        ? "成绩已提交 · 我的排名：全球第 " + result.rank + " 名" + (total ? "（共 " + total + " 人）" : "")
+        : "成绩已提交 · 暂未进入前 " + (total || 100) + " 名";
+      // 榜单刷新属于附加信息，失败时不影响已提交的名次提示
+      try {
+        const data = await requestLeaderboard({ cache: "no-store" });
+        const entries = data.entries || [];
+        const self = data.self || entries.find((entry) => entry.id === result.id) || null;
+        gameRankList.innerHTML = renderLeaderboardTable(entries.slice(0, LEADERBOARD.gameOverLimit), (self && self.id) || result.id);
+      } catch (refreshError) {
+        console.warn("[leaderboard] 榜单刷新失败", refreshError);
+      }
     } catch (error) {
       console.warn("[leaderboard] 提交失败", error);
       gameRankStatus.textContent = "成绩提交失败 · 排行榜暂不可用";
@@ -19490,7 +19539,7 @@
     renderer.render(scene, camera);
     boss.root.visible = visible;
   }
-  let deferredAssetsReady = false;
+  let deferredAssetsReady = false, deferredLoadRetries = 0;
   async function loadDeferredAssets() {
     try {
       const assets = await loadAssetStage("deferred", "加载对手模型", createAssetProgressSet(0, 0, true));
@@ -19498,7 +19547,12 @@
       boss = createBoss(assets);
       assets.clear();
       deferredAssetsReady = true;
-      warmUpBoss();
+      // 着色器预热异常仅影响首帧编译，降级处理以避免阻断初始化
+      try {
+        warmUpBoss();
+      } catch (warn) {
+        console.warn("[assets] 对手着色器预热失败，已忽略", warn);
+      }
       if (gameState === STATE.BATTLE) showBoss();
       else if (battlePending) {
         battlePending = false;
@@ -19508,10 +19562,17 @@
       console.error(error);
       battlePending = false;
       syncStoryHint();
-      loadLabel.textContent = "对手模型加载失败";
-      loadLabel.classList.add("load-error");
+      // 延迟资源失败不得恢复全屏加载层，以免遮挡大厅与游戏内交互。
+      // 先自动重试一次（仅重取失败资源），仍失败时仅给出非阻塞提示。
+      if (deferredLoadRetries < 1) {
+        deferredLoadRetries++;
+        setTimeout(() => loadDeferredAssets(), 500);
+        return;
+      }
+      try {
+        showToast("对手模型加载失败，请重启游戏重试", 4200);
+      } catch (_) {}
       if (loadDetail) loadDetail.textContent = error.message;
-      loading.classList.remove("done");
     }
   }
   async function build() {
@@ -19566,7 +19627,15 @@
       loadLabel.classList.add("load-error");
       if (loadDetail) loadDetail.textContent = error.message;
       const foot = document.getElementById("loaderFoot");
-      if (foot) foot.textContent = location.protocol === "file:" ? "请改用本地静态服务器打开页面" : "请刷新重试";
+      if (foot) {
+        foot.textContent = location.protocol === "file:" ? "请改用本地静态服务器打开页面" : "加载失败，请重试";
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.className = "loader-retry";
+        retry.textContent = "重试";
+        retry.addEventListener("click", () => location.reload());
+        foot.appendChild(retry);
+      }
     }
   }
   document.getElementById("resetBtn").addEventListener("click", restartGame);
