@@ -234,7 +234,7 @@
     return seed / 4294967296;
   }
   function material(color, roughness = 0.8, metalness = 0, extra = {}) {
-    return new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+    return new THREE.MeshStandardMaterial(Object.assign({ color: color, roughness: roughness, metalness: metalness }, extra));
   }
   function box(parent, size, position, mat, rotation = null) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), mat);

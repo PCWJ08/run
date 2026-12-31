@@ -1,3 +1,4 @@
+@charset "UTF-8";
 :root{
       color-scheme:dark;
       --paper:#f1ecdf;--muted:#9b9a8c;--faint:rgba(241,236,223,.58);
@@ -8,15 +9,15 @@
     html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#090a07;font-family:var(--font);color:var(--paper);
       touch-action:none;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%;
       -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-    #viewport{position:fixed;inset:0}canvas{display:block;width:100%;height:100%;outline:none}
-    .vignette{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 48%,transparent 60%,rgba(5,6,3,.18) 100%)}
-    .death-vignette{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 30%,rgba(102,12,20,.08) 48%,rgba(139,18,27,.38) 74%,rgba(100,6,15,.78) 112%);will-change:opacity}
+    #viewport{position:fixed;top:0;right:0;bottom:0;left:0;inset:0}canvas{display:block;width:100%;height:100%;outline:none}
+    .vignette{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 48%,transparent 60%,rgba(5,6,3,.18) 100%)}
+    .death-vignette{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:4;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 30%,rgba(102,12,20,.08) 48%,rgba(139,18,27,.38) 74%,rgba(100,6,15,.78) 112%);will-change:opacity}
     body.death-running .death-vignette{opacity:1;animation:deathBreath var(--breath-duration,1.4s) ease-in-out infinite}
     body.is-dead .lock-hint{display:none!important}
     body.is-dead .interface{opacity:0}
     body.is-dead .interface,body.is-dead .interface *{pointer-events:none!important}
     @keyframes deathBreath{0%,100%{opacity:.28}50%{opacity:.92}}
-    .interface{position:fixed;inset:0;z-index:3;pointer-events:none;transition:opacity .3s ease}
+    .interface{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:3;pointer-events:none;transition:opacity .3s ease}
 
     /* 顶栏为三列网格：品牌 | 状态提示（漫游目标 / 战斗计时）| 操作按钮。
        所有子项显式指定格子——漫游提示与战斗信息共用中格，靠 hidden 互斥切换；
@@ -60,7 +61,7 @@
     .help span.locked{opacity:.4}
     .motion-state{display:none}
 
-    .vitals{display:flex;flex-direction:column;gap:7px;width:min(310px,42vw);min-width:200px;flex:0 0 auto}
+    .vitals{display:flex;flex-direction:column;gap:7px;width:42vw;max-width:310px;width:min(310px,42vw);min-width:200px;flex:0 0 auto}
     .stamina-panel,.health-panel{position:relative;width:100%;min-width:0;transition:opacity .35s ease}
     .stamina-panel.dimmed{opacity:.72}
     .stamina-top,.health-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:5px}
@@ -68,7 +69,7 @@
     .stamina-track,.health-track{position:relative;height:8px;overflow:hidden}
     .stamina-track{background:var(--track)}
     .stamina-fill{width:100%;height:100%;background:var(--paper);transform-origin:left center;transition:transform .12s linear,background .35s ease}
-    .stamina-track:after,.health-track:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 14px,var(--bar) 14px 17px);pointer-events:none}
+    .stamina-track:after,.health-track:after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;inset:0;background:repeating-linear-gradient(90deg,transparent 0 14px,var(--bar) 14px 17px);pointer-events:none}
     .stamina-panel.state-weak .stamina-state{color:#d7aa57}.stamina-panel.state-weak .stamina-fill{background:#d7aa57}
     .stamina-panel.state-exhausted .stamina-state{color:#d08a48}.stamina-panel.state-exhausted .stamina-fill{background:#d08a48}
     .death-warning{margin-left:auto;color:#e07a68;font-size:8px;letter-spacing:.04em;line-height:1.5;white-space:nowrap}
@@ -84,15 +85,15 @@
     .lock-hint span{font-size:9px;letter-spacing:.05em;color:rgba(241,236,223,.65)}
     body.pointer-locked .lock-hint{opacity:0;visibility:hidden}
 
-    .scan-panel{position:fixed;left:50%;bottom:82px;transform:translateX(-50%);z-index:6;display:flex;flex-direction:column;align-items:center;gap:6px;width:min(340px,72vw);padding:0;border:0;background:none;pointer-events:none;text-shadow:0 1px 10px rgba(0,0,0,.5)}
+    .scan-panel{position:fixed;left:50%;bottom:82px;transform:translateX(-50%);z-index:6;display:flex;flex-direction:column;align-items:center;gap:6px;width:72vw;max-width:340px;width:min(340px,72vw);padding:0;border:0;background:none;pointer-events:none;text-shadow:0 1px 10px rgba(0,0,0,.5)}
     .scan-label{display:flex;align-items:center;gap:7px;font-size:11px;letter-spacing:.16em;color:var(--paper)}
     .scan-label:before{content:"";width:5px;height:5px;background:var(--red)}
     .scan-track{position:relative;width:100%;height:6px;background:rgba(17,18,14,.75);overflow:hidden}
     .scan-fill{height:100%;width:100%;background:var(--red);transform-origin:left center;transform:scaleX(0);transition:transform .1s linear}
-    .scan-track:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 13px,rgba(17,18,14,.95) 13px 16px);pointer-events:none}
+    .scan-track:after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;inset:0;background:repeating-linear-gradient(90deg,transparent 0 13px,rgba(17,18,14,.95) 13px 16px);pointer-events:none}
     .scan-sub{font-size:9px;letter-spacing:.09em;color:rgba(241,236,223,.66)}
 
-    .story-overlay{position:fixed;inset:0;z-index:26;display:flex;align-items:flex-start;justify-content:flex-end;padding:10vh 9vw 14vh;background:rgba(8,9,6,.84);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);text-align:left;pointer-events:none;font-family:var(--font)}
+    .story-overlay{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:26;display:flex;align-items:flex-start;justify-content:flex-end;padding:10vh 9vw 14vh;background:rgba(8,9,6,.84);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);text-align:left;pointer-events:none;font-family:var(--font)}
     .story-inner{max-width:640px;padding:2px 0 2px 24px;border-left:2px solid var(--red);animation:storyFadeIn .7s cubic-bezier(.22,.61,.36,1) both}
     .story-eyebrow{margin:0 0 14px;font-size:9px;letter-spacing:.2em;color:var(--muted)}
     .story-title{margin:0 0 16px;font-size:50px;font-weight:600;line-height:1.12;letter-spacing:.06em;color:var(--paper)}
@@ -103,9 +104,9 @@
     /* 触屏没有空格键，剧情面板改为整屏可点 */
     body.touch .story-overlay{pointer-events:auto;cursor:pointer}
 
-    .game-over{position:fixed;inset:0;z-index:30;display:none;align-items:flex-start;justify-content:flex-end;padding:10vh 9vw 14vh;background:rgba(5,6,4,.84);backdrop-filter:blur(9px);pointer-events:none}
+    .game-over{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:30;display:none;align-items:flex-start;justify-content:flex-end;padding:10vh 9vw 14vh;background:rgba(5,6,4,.84);-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);pointer-events:none}
     .game-over.show{display:flex;pointer-events:auto}
-    .game-card{width:min(560px,86vw);padding:2px 0 2px 24px;border-left:2px solid var(--red);background:none;border-radius:0;text-align:left}
+    .game-card{width:86vw;max-width:560px;width:min(560px,86vw);padding:2px 0 2px 24px;border-left:2px solid var(--red);background:none;border-radius:0;text-align:left}
     .game-eyebrow{margin:0 0 14px;color:var(--red);font-size:9px;letter-spacing:.2em}
     .game-card h2{margin:0 0 16px;color:var(--paper);font-size:36px;font-weight:600;line-height:1.2;letter-spacing:.04em}
     .game-description{margin:0 0 18px;max-width:460px;color:rgba(241,236,223,.72);font-size:12px;line-height:1.9;letter-spacing:.04em}
@@ -123,10 +124,10 @@
     .game-rank .lb-table td{padding:6px 0}
 
     /* ===== 全球排行榜：与结算面板同一套语言（左侧红条、纸色文字、零圆角），停靠在画面左侧 ===== */
-    .leaderboard{position:fixed;inset:0;z-index:31;display:none;align-items:flex-start;justify-content:flex-start;
+    .leaderboard{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:31;display:none;align-items:flex-start;justify-content:flex-start;
       padding:10vh 0 14vh 9vw;background:rgba(5,6,4,.84);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
     .leaderboard.show{display:flex}
-    .lb-card{width:min(560px,82vw);padding:2px 0 2px 24px;border-left:2px solid var(--red)}
+    .lb-card{width:82vw;max-width:560px;width:min(560px,82vw);padding:2px 0 2px 24px;border-left:2px solid var(--red)}
     .lb-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px}
     .lb-eyebrow{margin:0 0 10px;color:var(--red);font-size:9px;letter-spacing:.2em}
     .lb-head h2{margin:0;color:var(--paper);font-size:28px;font-weight:600;line-height:1.2;letter-spacing:.04em}
@@ -158,24 +159,24 @@
     .lb-status{padding:14px 0 4px;font-size:11px;line-height:1.7;letter-spacing:.06em;color:var(--muted)}
     .lb-foot{margin:16px 0 0;font-size:9px;letter-spacing:.12em;color:rgba(241,236,223,.4)}
 
-    .loading-screen{position:fixed;inset:0;z-index:20;background:#0c0d09;display:flex;align-items:flex-end;justify-content:flex-start;padding:0 8vw 13vh;transition:opacity .5s ease,visibility .5s}
+    .loading-screen{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:20;background:#0c0d09;display:flex;align-items:flex-end;justify-content:flex-start;padding:0 8vw 13vh;transition:opacity .5s ease,visibility .5s}
     .loading-screen.done{opacity:0;visibility:hidden;pointer-events:none;display:none}
     .loader-retry{pointer-events:auto;cursor:pointer;margin-left:14px;padding:4px 12px;border:1px solid var(--line);background:none;color:var(--paper);font:500 11px var(--font);letter-spacing:.1em}
     .load-brand{position:absolute;left:36px;top:30px;display:flex;align-items:baseline;gap:12px}
     .load-brand strong{font-size:14px;font-weight:600;letter-spacing:.12em;color:var(--paper)}
     .load-brand span{font-size:9px;letter-spacing:.06em;color:var(--muted)}
-    .loader{width:min(440px,62vw)}
+    .loader{width:62vw;max-width:440px;width:min(440px,62vw)}
     .progress-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
     .progress-row #loadLabel{font-size:12px;letter-spacing:.08em;color:var(--paper)}
     .progress-track{position:relative;height:6px;background:var(--track);overflow:hidden}
     .progress-fill{height:100%;width:0;background:var(--paper);transition:width .22s ease}
-    .progress-track:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 14px,#0c0d09 14px 17px);pointer-events:none}
+    .progress-track:after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;inset:0;background:repeating-linear-gradient(90deg,transparent 0 14px,#0c0d09 14px 17px);pointer-events:none}
     .progress-detail{margin-top:9px;font-size:9px;letter-spacing:.06em;color:var(--muted)}
     .loader-foot{position:absolute;right:34px;bottom:24px;font-size:8px;letter-spacing:.12em;color:rgba(241,236,223,.34)}
     .load-error{color:#e07a68!important;line-height:1.7;letter-spacing:.03em!important}
 
-    .adrenaline{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 44%,rgba(255,70,40,.16) 72%,rgba(196,24,12,.46) 100%);transition:opacity .2s linear}
-    .adrenaline i{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 50%,rgba(255,44,28,.4) 100%);opacity:0}
+    .adrenaline{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:4;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 44%,rgba(255,70,40,.16) 72%,rgba(196,24,12,.46) 100%);transition:opacity .2s linear}
+    .adrenaline i{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;background:radial-gradient(ellipse at center,transparent 50%,rgba(255,44,28,.4) 100%);opacity:0}
     .adrenaline.show i{animation:adrenalineBeat var(--beat,.6s) ease-in-out infinite}
     @keyframes adrenalineBeat{0%,100%{opacity:0}50%{opacity:1}}
 
@@ -186,7 +187,7 @@
     body.ui-hidden .interface{opacity:0;pointer-events:none}body.ui-hidden .interface *{pointer-events:none}body.capture .interface{display:none}
 
     /* ===== 游戏大厅 ===== */
-    .lobby{position:fixed;inset:0;z-index:15;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;
+    .lobby{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:15;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;
       background:linear-gradient(90deg,rgba(9,10,7,.86) 0%,rgba(9,10,7,.42) 34%,rgba(9,10,7,0) 58%),
                  linear-gradient(0deg,rgba(9,10,7,.88) 0%,rgba(9,10,7,.3) 30%,rgba(9,10,7,0) 52%);
       transition:opacity .5s ease,visibility .5s}
@@ -254,7 +255,7 @@
     body.touch .touch-ui{display:block}
     body.touch .help,body.touch .lock-hint,body.touch #mouseHint{display:none}
 
-    .touch-stick{position:fixed;z-index:5;left:max(26px,env(safe-area-inset-left));bottom:max(30px,env(safe-area-inset-bottom));
+    .touch-stick{position:fixed;z-index:5;left:26px;left:max(26px,env(safe-area-inset-left));bottom:30px;bottom:max(30px,env(safe-area-inset-bottom));
       width:132px;height:132px;border:1px solid var(--line);background:rgba(17,18,14,.42);pointer-events:auto;touch-action:none}
     .touch-stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;
       background:rgba(241,236,223,.22);border:1px solid rgba(241,236,223,.5);pointer-events:none;
@@ -265,7 +266,7 @@
 
     /* 动作组：三列三行。主操作「出拳」占据右下 2×2（拇指热区），
        顶排是三个开关型按钮（换肤 / 隐身 / 视角），左列是按住型按钮（加速 / 跳） */
-    .touch-actions{position:fixed;z-index:6;right:max(22px,env(safe-area-inset-right));bottom:max(26px,env(safe-area-inset-bottom));
+    .touch-actions{position:fixed;z-index:6;right:22px;right:max(22px,env(safe-area-inset-right));bottom:26px;bottom:max(26px,env(safe-area-inset-bottom));
       display:grid;grid-template-columns:repeat(3,66px);grid-template-rows:repeat(3,56px);gap:10px;pointer-events:none}
     .touch-actions button{appearance:none;border:1px solid var(--line);background:rgba(17,18,14,.62);color:var(--paper);
       font:500 11px/1 var(--font);letter-spacing:.12em;height:56px;pointer-events:auto;touch-action:none;
@@ -286,13 +287,13 @@
 
     /* 触屏下体力/生命条收到底部中间，避开摇杆与动作组；底部留出签名位置 */
     body.touch .bottom-bar{left:172px;right:258px;bottom:0;background:none;border-top:0;justify-content:center;padding:0 0 38px} /* 底部留出胶囊署名的位置 */
-    body.touch .vitals{width:min(300px,34vw);min-width:0}
+    body.touch .vitals{width:34vw;max-width:300px;width:min(300px,34vw);min-width:0}
     /* 「隐藏界面」依赖键盘 H 键，触屏下无法恢复，隐藏该入口避免误触 */
     body.touch #hideBtn{display:none}
 
     /* 竖屏遮罩：由 JS 按实际视口宽高比切换（body.is-portrait），
        不依赖 orientation 媒体查询——部分内置浏览器横屏后不会刷新该查询。 */
-    .rotate-hint{position:fixed;inset:0;z-index:45;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+    .rotate-hint{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:45;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;
       background:#0c0d09;color:var(--paper);text-align:center;padding:24px}
     body.is-portrait .rotate-hint{display:flex}
     .rotate-hint strong{font-size:17px;font-weight:600;letter-spacing:.18em}

@@ -1,21 +1,26 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+  <meta charset="UTF-8" />
 <script>
-/* EdgeHTML（微软商店 WWAHost）兼容层：旧引擎缺少 ES2020 的 globalThis 与 ES2022 的 at()。
-   必须放在所有脚本之前；现代浏览器下全部条件不成立，零开销。 */
 (function(){
   if(typeof globalThis==='undefined'){window.globalThis=window;}
   if(!Array.prototype.at){Object.defineProperty(Array.prototype,'at',{value:function(n){n=Math.trunc(n)||0;if(n<0)n+=this.length;if(n<0||n>=this.length)return void 0;return this[n];},writable:true,configurable:true});}
   if(!String.prototype.at){Object.defineProperty(String.prototype,'at',{value:function(n){n=Math.trunc(n)||0;if(n<0)n+=this.length;if(n<0||n>=this.length)return void 0;return this[n];},writable:true,configurable:true});}
+  if(!Array.prototype.includes){Object.defineProperty(Array.prototype,'includes',{value:function(v,f){var a=f?Math.max(0,Math.trunc(f)):0;for(;a<this.length;a++){var x=this[a];if(x===v||(x!==x&&v!==v))return true;}return false;},writable:true,configurable:true});}
+  if(!String.prototype.includes){Object.defineProperty(String.prototype,'includes',{value:function(v){return String(this).indexOf(v)!==-1;},writable:true,configurable:true});}
+  if(!String.prototype.padStart){Object.defineProperty(String.prototype,'padStart',{value:function(n,p){var s=String(this),f=p===undefined?' ':String(p);if(s.length>=n||!f)return s;var k=Math.ceil((n-s.length)/f.length);return (new Array(k+1).join(f)).slice(0,n-s.length)+s;},writable:true,configurable:true});}
+  if(!Object.assign){Object.defineProperty(Object,'assign',{value:function(t){if(t==null)throw new TypeError('Cannot convert undefined or null to object');var o=Object(t);for(var i=1;i<arguments.length;i++){var s=arguments[i];if(s!=null){var ks=Object.keys(Object(s));for(var j=0;j<ks.length;j++)o[ks[j]]=s[ks[j]];}}return o;},writable:true,configurable:true});}
+  if(!Object.entries){Object.defineProperty(Object,'entries',{value:function(o){var r=[],ks=Object.keys(Object(o));for(var i=0;i<ks.length;i++)r.push([ks[i],o[ks[i]]]);return r;},writable:true,configurable:true});}
+  if(!Object.values){Object.defineProperty(Object,'values',{value:function(o){var r=[],ks=Object.keys(Object(o));for(var i=0;i<ks.length;i++)r.push(o[ks[i]]);return r;},writable:true,configurable:true});}
+  if(!Promise.prototype.finally){Object.defineProperty(Promise.prototype,'finally',{value:function(cb){return this.then(function(v){return Promise.resolve(typeof cb==='function'?cb():cb).then(function(){return v;});},function(e){return Promise.resolve(typeof cb==='function'?cb():cb).then(function(){throw e;});});},writable:true,configurable:true});}
+  if(typeof DOMTokenList!=='undefined'&&DOMTokenList.prototype.toggle&&DOMTokenList.prototype.toggle.length===0){var td=DOMTokenList.prototype.toggle,tg=function(token,force){var on=this.contains(token),next=force===undefined?!on:!!force;if(next===on)return on;next?this.add(token):this.remove(token);return next;};try{Object.defineProperty(DOMTokenList.prototype,'toggle',{value:tg,writable:true,configurable:true});}catch(e){}}
 })();
 </script>
-  <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0b121c" />
   <title>阳光乐跑</title>
   <meta name="description" content="阳光乐跑：一款第三人称 3D 追逃小游戏。你在学校河道私自路亚被保安大叔发现，刷脸进入操场后想办法别被他撞到。Three.js 驱动，浏览器直接游玩。">
-  <!-- 转发到微信 / 群聊时卡片用的标题与摘要 -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="阳光乐跑">
   <meta property="og:title" content="阳光乐跑">
@@ -74,9 +79,7 @@
       </div>
     </div>
   </div>
-  <!-- 游戏大厅：进入对局前的一层。布局参考 PUBG（角色展示居中、开始按钮在右下、模式信息在左下），
-       视觉沿用游戏内同一套变量与零圆角/红条/细线语言，保证进出大厅不违和。 -->
-  <section class="lobby" id="lobby" aria-label="游戏大厅">
+  <section class="lobby" id="lobby" aria-label="游戏大厅" hidden>
     <header class="lobby-top">
       <div class="lobby-brand"><i class="brand-mark"></i><h2>阳光乐跑</h2><p>杭州电子科技大学</p></div>
       <div class="lobby-meta"><span>单人追逃</span><span>电脑端</span></div>
