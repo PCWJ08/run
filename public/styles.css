@@ -1,0 +1,379 @@
+:root{
+      color-scheme:dark;
+      --paper:#f1ecdf;--muted:#9b9a8c;--faint:rgba(241,236,223,.58);
+      --line:rgba(241,236,223,.2);--red:#c34b35;--bar:#11120e;--track:#303128;
+      --font:"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+    }
+    *{box-sizing:border-box}
+    html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#090a07;font-family:var(--font);color:var(--paper);
+      touch-action:none;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%;
+      -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+    #viewport{position:fixed;inset:0}canvas{display:block;width:100%;height:100%;outline:none}
+    .vignette{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 48%,transparent 60%,rgba(5,6,3,.18) 100%)}
+    .death-vignette{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 30%,rgba(102,12,20,.08) 48%,rgba(139,18,27,.38) 74%,rgba(100,6,15,.78) 112%);will-change:opacity}
+    body.death-running .death-vignette{opacity:1;animation:deathBreath var(--breath-duration,1.4s) ease-in-out infinite}
+    body.is-dead .lock-hint{display:none!important}
+    body.is-dead .interface{opacity:0}
+    body.is-dead .interface,body.is-dead .interface *{pointer-events:none!important}
+    @keyframes deathBreath{0%,100%{opacity:.28}50%{opacity:.92}}
+    .interface{position:fixed;inset:0;z-index:3;pointer-events:none;transition:opacity .3s ease}
+
+    /* 顶栏为三列网格：品牌 | 状态提示（漫游目标 / 战斗计时）| 操作按钮。
+       所有子项显式指定格子——漫游提示与战斗信息共用中格，靠 hidden 互斥切换；
+       若依赖自动排列，hidden 的元素仍会占格，会把右侧按钮挤到第二行。 */
+    .topbar{position:absolute;left:0;right:0;top:0;min-height:34px;display:grid;grid-template-columns:minmax(230px,1fr) auto minmax(230px,1fr);align-items:center;gap:24px;padding:0 16px;background:rgba(17,18,14,.95);border-bottom:1px solid var(--line)}
+    .brand{grid-column:1;grid-row:1;display:flex;align-items:center;gap:9px;min-width:0}
+    .brand-mark{width:4px;height:14px;background:var(--red);flex:0 0 auto}
+    .brand h1{margin:0;font-size:12px;font-weight:600;letter-spacing:.14em;white-space:nowrap}
+    .brand p{margin:0;font-size:9px;font-weight:400;letter-spacing:.06em;color:var(--muted);white-space:nowrap}
+    .roam-hint{grid-column:2;grid-row:1;justify-self:center;display:flex;align-items:center;gap:8px;color:var(--paper);font-size:11px;letter-spacing:.06em;white-space:nowrap}
+    .roam-hint:before{content:"";width:5px;height:5px;background:var(--red);flex:0 0 auto}
+    .roam-hint span{font-size:10px;color:var(--muted)}
+    .roam-hint b{font-weight:500}
+    .battle-meta{grid-column:2;grid-row:1;justify-self:center;display:flex;align-items:baseline;gap:16px;pointer-events:none}
+    .battle-timer{display:flex;align-items:baseline;gap:8px;color:var(--paper);font-size:11px;letter-spacing:.06em;white-space:nowrap}
+    .battle-timer:before{content:"";width:5px;height:5px;background:var(--red);align-self:center;flex:0 0 auto}
+    .battle-timer span{font-size:9px;letter-spacing:.14em;color:var(--muted)}
+    .battle-timer strong{font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:.08em}
+    .battle-score{position:relative;display:flex;align-items:baseline;gap:7px;color:var(--paper);font-size:11px;letter-spacing:.06em;white-space:nowrap}
+    .battle-score[hidden]{display:none}
+    .battle-score:before{content:"";width:5px;height:5px;background:rgba(241,236,223,.66);align-self:center;flex:0 0 auto}
+    .battle-score span{font-size:9px;letter-spacing:.14em;color:var(--muted)}
+    .battle-score strong{font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:.08em}
+    .score-pulse{position:absolute;left:calc(100% + 7px);top:-1px;color:var(--paper);font-size:9px;font-weight:500;letter-spacing:.08em;opacity:0;transform:translateY(4px);pointer-events:none;white-space:nowrap}
+    .score-pulse.show{animation:scorePulse .72s ease-out both}
+    @keyframes scorePulse{0%{opacity:0;transform:translateY(4px)}30%{opacity:1;transform:translateY(-1px)}100%{opacity:0;transform:translateY(-8px)}}
+    .status{grid-column:3;grid-row:1;justify-self:end;display:flex;align-items:center;gap:15px;font-size:10px;letter-spacing:.05em;color:var(--muted);white-space:nowrap}
+    .status #viewModeLabel{color:rgba(241,236,223,.82)}
+    .status button{appearance:none;border:0;background:none;color:var(--muted);font:400 10px/1.2 var(--font);letter-spacing:.05em;padding:5px 0;cursor:pointer;pointer-events:auto;transition:color .18s}
+    .status button:hover{color:var(--paper)}
+    .status button b{margin-left:4px;font-weight:500;color:rgba(241,236,223,.9)}
+    .status button:focus-visible{outline:1px solid var(--red);outline-offset:3px}
+
+    .bottom-bar{position:absolute;left:0;right:0;bottom:0;min-height:42px;display:flex;align-items:center;justify-content:space-between;gap:26px;padding:7px 16px;background:rgba(17,18,14,.95);border-top:1px solid var(--line)}
+    .help{display:flex;align-items:center;flex-wrap:wrap;gap:7px 14px;font-size:10px;line-height:1.2;letter-spacing:.03em;color:var(--faint)}
+    .help span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+    .help b{font-weight:500;color:rgba(241,236,223,.86)}
+    /* 开关型按键提示：开启时常亮，条件不满足时置灰（与触屏按钮同一套语义） */
+    .help span.on{color:rgba(241,236,223,.92)}
+    .help span.on b{color:var(--paper)}
+    .help span.locked{opacity:.4}
+    .motion-state{display:none}
+
+    .vitals{display:flex;flex-direction:column;gap:7px;width:min(310px,42vw);min-width:200px;flex:0 0 auto}
+    .stamina-panel,.health-panel{position:relative;width:100%;min-width:0;transition:opacity .35s ease}
+    .stamina-panel.dimmed{opacity:.72}
+    .stamina-top,.health-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:5px}
+    .stamina-state,.health-label{font-size:10px;font-weight:500;letter-spacing:.08em;color:rgba(241,236,223,.9)}
+    .stamina-track,.health-track{position:relative;height:8px;overflow:hidden}
+    .stamina-track{background:var(--track)}
+    .stamina-fill{width:100%;height:100%;background:var(--paper);transform-origin:left center;transition:transform .12s linear,background .35s ease}
+    .stamina-track:after,.health-track:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 14px,var(--bar) 14px 17px);pointer-events:none}
+    .stamina-panel.state-weak .stamina-state{color:#d7aa57}.stamina-panel.state-weak .stamina-fill{background:#d7aa57}
+    .stamina-panel.state-exhausted .stamina-state{color:#d08a48}.stamina-panel.state-exhausted .stamina-fill{background:#d08a48}
+    .death-warning{margin-left:auto;color:#e07a68;font-size:8px;letter-spacing:.04em;line-height:1.5;white-space:nowrap}
+    .death-warning[hidden]{display:none}
+    .health-track{background:#44231d}
+    .health-fill{width:100%;height:100%;background:var(--red);transform-origin:left center;transition:transform .14s linear,background .3s ease}
+    .health-panel.state-hurt .health-label{color:#d58a75}
+    .health-panel.state-critical .health-label,.health-panel.state-depleted .health-label{color:#ee8a77}
+    .health-panel.state-critical .health-fill,.health-panel.state-depleted .health-fill{background:#da5540}
+
+    .lock-hint{position:absolute;left:16px;bottom:88px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:8px 12px;border:0;border-left:2px solid var(--red);background:rgba(17,18,14,.88);box-shadow:none;backdrop-filter:none;white-space:nowrap;text-shadow:0 1px 10px rgba(0,0,0,.55);transition:opacity .2s ease}
+    .lock-hint strong{font-size:13px;font-weight:500;letter-spacing:.08em;color:var(--paper)}
+    .lock-hint span{font-size:9px;letter-spacing:.05em;color:rgba(241,236,223,.65)}
+    body.pointer-locked .lock-hint{opacity:0;visibility:hidden}
+
+    .scan-panel{position:fixed;left:50%;bottom:82px;transform:translateX(-50%);z-index:6;display:flex;flex-direction:column;align-items:center;gap:6px;width:min(340px,72vw);padding:0;border:0;background:none;pointer-events:none;text-shadow:0 1px 10px rgba(0,0,0,.5)}
+    .scan-label{display:flex;align-items:center;gap:7px;font-size:11px;letter-spacing:.16em;color:var(--paper)}
+    .scan-label:before{content:"";width:5px;height:5px;background:var(--red)}
+    .scan-track{position:relative;width:100%;height:6px;background:rgba(17,18,14,.75);overflow:hidden}
+    .scan-fill{height:100%;width:100%;background:var(--red);transform-origin:left center;transform:scaleX(0);transition:transform .1s linear}
+    .scan-track:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 13px,rgba(17,18,14,.95) 13px 16px);pointer-events:none}
+    .scan-sub{font-size:9px;letter-spacing:.09em;color:rgba(241,236,223,.66)}
+
+    .story-overlay{position:fixed;inset:0;z-index:26;display:flex;align-items:flex-start;justify-content:flex-end;padding:10vh 9vw 14vh;background:rgba(8,9,6,.84);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);text-align:left;pointer-events:none;font-family:var(--font)}
+    .story-inner{max-width:640px;padding:2px 0 2px 24px;border-left:2px solid var(--red);animation:storyFadeIn .7s cubic-bezier(.22,.61,.36,1) both}
+    .story-eyebrow{margin:0 0 14px;font-size:9px;letter-spacing:.2em;color:var(--muted)}
+    .story-title{margin:0 0 16px;font-size:50px;font-weight:600;line-height:1.12;letter-spacing:.06em;color:var(--paper)}
+    .story-text{margin:0;font-size:15px;line-height:1.9;letter-spacing:.04em;color:rgba(241,236,223,.8)}
+    .story-hint{position:absolute;left:9vw;bottom:7vh;margin:0;font-size:10px;letter-spacing:.16em;color:rgba(241,236,223,.84);animation:storyBreath 2.6s ease-in-out infinite}
+    @keyframes storyFadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+    @keyframes storyBreath{0%,100%{opacity:.34}50%{opacity:1}}
+    /* 触屏没有空格键，剧情面板改为整屏可点 */
+    body.touch .story-overlay{pointer-events:auto;cursor:pointer}
+
+    .game-over{position:fixed;inset:0;z-index:30;display:none;align-items:flex-start;justify-content:flex-end;padding:10vh 9vw 14vh;background:rgba(5,6,4,.84);backdrop-filter:blur(9px);pointer-events:none}
+    .game-over.show{display:flex;pointer-events:auto}
+    .game-card{width:min(560px,86vw);padding:2px 0 2px 24px;border-left:2px solid var(--red);background:none;border-radius:0;text-align:left}
+    .game-eyebrow{margin:0 0 14px;color:var(--red);font-size:9px;letter-spacing:.2em}
+    .game-card h2{margin:0 0 16px;color:var(--paper);font-size:36px;font-weight:600;line-height:1.2;letter-spacing:.04em}
+    .game-description{margin:0 0 18px;max-width:460px;color:rgba(241,236,223,.72);font-size:12px;line-height:1.9;letter-spacing:.04em}
+    .game-score{display:flex;align-items:baseline;justify-content:space-between;gap:18px;padding:12px 0 0;margin:0 0 24px;border-top:1px solid var(--line);color:var(--muted);font-size:9px;letter-spacing:.16em}
+    .game-score strong{font-size:26px;font-weight:450;line-height:1;letter-spacing:.04em;color:var(--paper);font-variant-numeric:tabular-nums}
+    .game-card button{appearance:none;border:0;border-radius:0;background:var(--paper);color:#11120e;padding:11px 22px;font:500 10px var(--font);letter-spacing:.12em;cursor:pointer;transition:opacity .18s}
+    .game-card button:hover{opacity:.8}
+    .game-card button:focus-visible{outline:1px solid var(--paper);outline-offset:4px}
+    /* 结算面板内嵌的榜单摘要：提交状态一行 + 前几名，接口不可用时整块隐藏 */
+    .game-rank{margin:0 0 22px;padding:12px 0 0;border-top:1px solid var(--line)}
+    .game-rank[hidden]{display:none}
+    .game-rank-status{display:block;margin-bottom:10px;font-size:9px;letter-spacing:.14em;color:var(--muted)}
+    .game-rank-status.ok{color:rgba(241,236,223,.86)}
+    .game-rank .lb-table{font-size:10px}
+    .game-rank .lb-table td{padding:6px 0}
+
+    /* ===== 全球排行榜：与结算面板同一套语言（左侧红条、纸色文字、零圆角），停靠在画面左侧 ===== */
+    .leaderboard{position:fixed;inset:0;z-index:31;display:none;align-items:flex-start;justify-content:flex-start;
+      padding:10vh 0 14vh 9vw;background:rgba(5,6,4,.84);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+    .leaderboard.show{display:flex}
+    .lb-card{width:min(560px,82vw);padding:2px 0 2px 24px;border-left:2px solid var(--red)}
+    .lb-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px}
+    .lb-eyebrow{margin:0 0 10px;color:var(--red);font-size:9px;letter-spacing:.2em}
+    .lb-head h2{margin:0;color:var(--paper);font-size:28px;font-weight:600;line-height:1.2;letter-spacing:.04em}
+    .lb-close{appearance:none;width:30px;height:30px;padding:0;border:1px solid var(--line);background:none;color:var(--muted);
+      font:400 16px/1 var(--font);cursor:pointer;pointer-events:auto;transition:color .18s,border-color .18s}
+    .lb-close:hover{color:var(--paper);border-color:rgba(241,236,223,.6)}
+    .lb-close:focus-visible{outline:1px solid var(--paper);outline-offset:3px}
+    .lb-table{width:100%;border-collapse:collapse;font-size:11px;letter-spacing:.04em}
+    .lb-table th{padding:0 0 8px;text-align:left;font-size:9px;font-weight:400;letter-spacing:.14em;color:var(--muted);border-bottom:1px solid var(--line)}
+    .lb-table th.num{text-align:right}
+    .lb-table td{padding:8px 0;border-bottom:1px solid rgba(241,236,223,.08);color:rgba(241,236,223,.86);font-variant-numeric:tabular-nums;white-space:nowrap}
+    .lb-table td.num{text-align:right}
+    .lb-rank{width:48px;color:var(--muted)}
+    .lb-rank.top{color:var(--red);font-weight:500}
+    .lb-score{color:var(--paper);font-weight:500}
+    .lb-time{color:var(--muted)}
+    .lb-table tr.me td{background:rgba(195,75,53,.24);color:var(--paper);font-weight:500}
+    .lb-table tr.me td:first-child{box-shadow:inset 3px 0 0 var(--red)}
+    .lb-me{display:inline-block;margin-right:8px;padding:2px 6px;background:var(--red);color:#fff;
+      font-size:9px;font-weight:600;line-height:1.3;letter-spacing:.12em;vertical-align:1px}
+    .lb-gap td{padding:3px 0;border-bottom:0;text-align:center;font-size:9px;letter-spacing:.2em;color:rgba(241,236,223,.32)}
+    .lb-self{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px;margin:0 0 16px;padding:10px 14px;
+      border-left:2px solid var(--red);background:rgba(195,75,53,.14)}
+    .lb-self.off{align-items:center;border-left-color:var(--line);background:rgba(241,236,223,.04)}
+    .lb-self-tag{font-size:9px;letter-spacing:.2em;color:var(--muted);white-space:nowrap}
+    .lb-self-rank{font-size:20px;font-weight:600;line-height:1.1;letter-spacing:.04em;color:var(--paper);font-variant-numeric:tabular-nums;white-space:nowrap}
+    .lb-self-meta{font-size:10px;letter-spacing:.08em;color:rgba(241,236,223,.7);font-variant-numeric:tabular-nums}
+    .lb-self-hint{flex-basis:100%;font-size:9px;letter-spacing:.1em;color:rgba(241,236,223,.48)}
+    .lb-status{padding:14px 0 4px;font-size:11px;line-height:1.7;letter-spacing:.06em;color:var(--muted)}
+    .lb-foot{margin:16px 0 0;font-size:9px;letter-spacing:.12em;color:rgba(241,236,223,.4)}
+
+    .loading-screen{position:fixed;inset:0;z-index:20;background:#0c0d09;display:flex;align-items:flex-end;justify-content:flex-start;padding:0 8vw 13vh;transition:opacity .5s ease,visibility .5s}
+    .loading-screen.done{opacity:0;visibility:hidden;pointer-events:none;display:none}
+    .loader-retry{pointer-events:auto;cursor:pointer;margin-left:14px;padding:4px 12px;border:1px solid var(--line);background:none;color:var(--paper);font:500 11px var(--font);letter-spacing:.1em}
+    .load-brand{position:absolute;left:36px;top:30px;display:flex;align-items:baseline;gap:12px}
+    .load-brand strong{font-size:14px;font-weight:600;letter-spacing:.12em;color:var(--paper)}
+    .load-brand span{font-size:9px;letter-spacing:.06em;color:var(--muted)}
+    .loader{width:min(440px,62vw)}
+    .progress-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
+    .progress-row #loadLabel{font-size:12px;letter-spacing:.08em;color:var(--paper)}
+    .progress-track{position:relative;height:6px;background:var(--track);overflow:hidden}
+    .progress-fill{height:100%;width:0;background:var(--paper);transition:width .22s ease}
+    .progress-track:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 14px,#0c0d09 14px 17px);pointer-events:none}
+    .progress-detail{margin-top:9px;font-size:9px;letter-spacing:.06em;color:var(--muted)}
+    .loader-foot{position:absolute;right:34px;bottom:24px;font-size:8px;letter-spacing:.12em;color:rgba(241,236,223,.34)}
+    .load-error{color:#e07a68!important;line-height:1.7;letter-spacing:.03em!important}
+
+    .adrenaline{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 44%,rgba(255,70,40,.16) 72%,rgba(196,24,12,.46) 100%);transition:opacity .2s linear}
+    .adrenaline i{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 50%,rgba(255,44,28,.4) 100%);opacity:0}
+    .adrenaline.show i{animation:adrenalineBeat var(--beat,.6s) ease-in-out infinite}
+    @keyframes adrenalineBeat{0%,100%{opacity:0}50%{opacity:1}}
+
+    .roam-hint[hidden],.scan-panel[hidden],.story-overlay[hidden],.battle-timer[hidden]{display:none}
+    body[data-state="STATE_STORY"] .interface{opacity:0}
+    body[data-state="STATE_STORY"] .interface,body[data-state="STATE_STORY"] .interface *{pointer-events:none!important}
+    body[data-state="STATE_SCANNING"] .lock-hint,body[data-state="STATE_STORY"] .lock-hint,body[data-state="STATE_BATTLE"] .lock-hint{display:none}
+    body.ui-hidden .interface{opacity:0;pointer-events:none}body.ui-hidden .interface *{pointer-events:none}body.capture .interface{display:none}
+
+    /* ===== 游戏大厅 ===== */
+    .lobby{position:fixed;inset:0;z-index:15;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;
+      background:linear-gradient(90deg,rgba(9,10,7,.86) 0%,rgba(9,10,7,.42) 34%,rgba(9,10,7,0) 58%),
+                 linear-gradient(0deg,rgba(9,10,7,.88) 0%,rgba(9,10,7,.3) 30%,rgba(9,10,7,0) 52%);
+      transition:opacity .5s ease,visibility .5s}
+    .lobby[hidden]{display:none}
+    body:not(.lobby-active) .lobby{opacity:0;visibility:hidden}
+    body.lobby-active .interface,body.lobby-active .interface *{pointer-events:none!important}
+    body.lobby-active .interface{opacity:0}
+    body.lobby-active .lock-hint,body.lobby-active .scan-panel{display:none}
+
+    .lobby-top{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding:26px 34px 0}
+    .lobby-brand{display:flex;align-items:baseline;gap:12px;min-width:0}
+    .lobby-brand .brand-mark{width:5px;height:22px;align-self:center}
+    .lobby-brand h2{margin:0;font-size:19px;font-weight:600;letter-spacing:.18em;white-space:nowrap;color:var(--paper)}
+    .lobby-brand p{margin:0;font-size:10px;letter-spacing:.1em;color:var(--muted);white-space:nowrap}
+    .lobby-meta{display:flex;align-items:center;gap:16px;font-size:10px;letter-spacing:.14em;color:var(--muted);white-space:nowrap}
+    .lobby-meta span+span:before{content:"";display:inline-block;width:3px;height:3px;margin-right:16px;background:var(--red);vertical-align:middle}
+
+    .lobby-bottom{display:flex;align-items:flex-end;justify-content:space-between;gap:32px;padding:0 34px 30px}
+    .lobby-info{max-width:430px;padding:2px 0 2px 22px;border-left:2px solid var(--red)}
+    .lobby-eyebrow{margin:0 0 12px;font-size:9px;letter-spacing:.24em;color:var(--red)}
+    .lobby-info h3{margin:0 0 12px;font-size:17px;font-weight:600;line-height:1.4;letter-spacing:.06em;color:var(--paper)}
+    .lobby-text{margin:0 0 18px;font-size:12px;line-height:1.9;letter-spacing:.04em;color:rgba(241,236,223,.72)}
+    .lobby-keys{display:grid;grid-template-columns:repeat(3,auto);gap:8px 22px;margin:0;justify-content:start}
+    .lobby-keys div{display:flex;align-items:baseline;gap:7px;white-space:nowrap}
+    .lobby-keys dt{font-size:10px;font-weight:500;letter-spacing:.08em;color:rgba(241,236,223,.9)}
+    .lobby-keys dd{margin:0;font-size:10px;letter-spacing:.04em;color:var(--muted)}
+
+    .lobby-start{display:flex;flex-direction:column;align-items:flex-end;gap:10px;flex:0 0 auto}
+    .lobby-start button{appearance:none;border:0;border-radius:0;background:var(--paper);color:#11120e;padding:16px 46px;
+      font:600 13px var(--font);letter-spacing:.32em;text-indent:.32em;cursor:pointer;pointer-events:auto;transition:opacity .18s,transform .18s}
+    .lobby-start button:hover{opacity:.86}
+    .lobby-start button:active{transform:translateY(1px)}
+    .lobby-start button:focus-visible{outline:1px solid var(--red);outline-offset:5px}
+    /* 「安装到桌面」：与主按钮同宽的次级按钮，沿用零圆角 / 细线 / 纸色语言 */
+    .lobby-start button.install{align-self:stretch;padding:11px 0;background:none;border:1px solid var(--line);color:var(--paper);
+      font-weight:500;font-size:11px;letter-spacing:.2em;text-indent:.2em}
+    .lobby-start button.install:hover{border-color:rgba(241,236,223,.6);opacity:1}
+    .lobby-start button.install[hidden]{display:none}
+    .lobby-hint{margin:0;font-size:9px;letter-spacing:.14em;color:rgba(241,236,223,.62);animation:lobbyBreath 2.6s ease-in-out infinite}
+    .lobby-hint b{font-weight:500;color:rgba(241,236,223,.88)}
+    @keyframes lobbyBreath{0%,100%{opacity:.42}50%{opacity:1}}
+
+    /* ===== 署名：固定在画面正下方，层级高于所有界面层；点击前往作者网站 =====
+       默认只显示文字，鼠标靠近（或键盘聚焦）时浮现胶囊轮廓；
+       触屏没有悬停，改为常显淡轮廓提示可点，并加大内边距保证点击高度不低于 32px。
+       左内边距多出 .24em，补偿 letter-spacing 造成的末尾字距，让文字在胶囊内真正居中。 */
+    .signature{position:fixed;left:50%;bottom:5px;transform:translateX(-50%);z-index:28;margin:0;padding:5px 12px 5px calc(12px + .24em);
+      font-size:8px;font-weight:500;letter-spacing:.24em;white-space:nowrap;text-decoration:none;
+      color:rgba(241,236,223,.34);pointer-events:auto;text-shadow:0 1px 6px rgba(0,0,0,.6);
+      border:1px solid transparent;border-radius:999px;-webkit-tap-highlight-color:transparent;
+      transition:color .18s,border-color .18s,background .18s}
+    .signature:hover,.signature:focus-visible{color:rgba(241,236,223,.92);border-color:rgba(241,236,223,.5);background:rgba(17,18,14,.72);text-shadow:none}
+    .signature:focus-visible{outline:1px solid var(--red);outline-offset:3px}
+    body.touch .signature{font-size:9px;line-height:1.2;padding:10px 16px 10px calc(16px + .24em);bottom:4px;border-color:rgba(241,236,223,.22)}
+    body.touch .signature:active{color:var(--paper);border-color:rgba(241,236,223,.8);background:rgba(17,18,14,.8)}
+
+    /* 轻提示：顶部居中、左侧红条，用于一次性机制提示（如 Boss 穿墙），自动淡出 */
+    .toast{position:fixed;left:50%;top:46px;transform:translate(-50%,-6px);z-index:27;padding:8px 14px;border-left:2px solid var(--red);
+      background:rgba(17,18,14,.9);font-size:10px;letter-spacing:.08em;color:rgba(241,236,223,.92);white-space:nowrap;
+      opacity:0;pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.5);transition:opacity .3s ease,transform .3s ease}
+    .toast.show{opacity:1;transform:translate(-50%,0)}
+
+    /* ===== 触屏操控层：仅在粗指针设备上启用，布局参考手游横屏（左摇杆、右视角区、右下动作组） ===== */
+    .touch-ui{display:none}
+    body.touch .touch-ui{display:block}
+    body.touch .help,body.touch .lock-hint,body.touch #mouseHint{display:none}
+
+    .touch-stick{position:fixed;z-index:5;left:max(26px,env(safe-area-inset-left));bottom:max(30px,env(safe-area-inset-bottom));
+      width:132px;height:132px;border:1px solid var(--line);background:rgba(17,18,14,.42);pointer-events:auto;touch-action:none}
+    .touch-stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;
+      background:rgba(241,236,223,.22);border:1px solid rgba(241,236,223,.5);pointer-events:none;
+      transition:background .12s}
+    .touch-stick.active i{background:rgba(241,236,223,.36)}
+
+    .touch-look{position:fixed;z-index:4;top:34px;right:0;bottom:0;width:56%;pointer-events:auto;touch-action:none}
+
+    /* 动作组：三列三行。主操作「出拳」占据右下 2×2（拇指热区），
+       顶排是三个开关型按钮（换肤 / 隐身 / 视角），左列是按住型按钮（加速 / 跳） */
+    .touch-actions{position:fixed;z-index:6;right:max(22px,env(safe-area-inset-right));bottom:max(26px,env(safe-area-inset-bottom));
+      display:grid;grid-template-columns:repeat(3,66px);grid-template-rows:repeat(3,56px);gap:10px;pointer-events:none}
+    .touch-actions button{appearance:none;border:1px solid var(--line);background:rgba(17,18,14,.62);color:var(--paper);
+      font:500 11px/1 var(--font);letter-spacing:.12em;height:56px;pointer-events:auto;touch-action:none;
+      -webkit-tap-highlight-color:transparent;transition:background .12s,border-color .12s}
+    #touchSkin{grid-column:1;grid-row:1}
+    #touchCloak{grid-column:2;grid-row:1}
+    #touchView{grid-column:3;grid-row:1}
+    #touchSprint{grid-column:1;grid-row:2}
+    #touchJump{grid-column:1;grid-row:3}
+    .touch-actions button.primary{grid-column:2/span 2;grid-row:2/span 2;height:auto;background:rgba(195,75,53,.24);border-color:rgba(195,75,53,.6);
+      font-size:13px;letter-spacing:.2em}
+    .touch-actions button.held{background:rgba(241,236,223,.24);border-color:rgba(241,236,223,.7)}
+    .touch-actions button.primary.held{background:rgba(195,75,53,.46)}
+    /* 开关型按钮处于开启态时常亮，与按住型按钮的瞬时反馈区分开 */
+    .touch-actions button.on{background:rgba(241,236,223,.2);border-color:rgba(241,236,223,.62);color:#fff}
+    /* 分块模型尚未就绪时置灰，点击仍会触发但不生效 */
+    .touch-actions button.locked{opacity:.4}
+
+    /* 触屏下体力/生命条收到底部中间，避开摇杆与动作组；底部留出签名位置 */
+    body.touch .bottom-bar{left:172px;right:258px;bottom:0;background:none;border-top:0;justify-content:center;padding:0 0 38px} /* 底部留出胶囊署名的位置 */
+    body.touch .vitals{width:min(300px,34vw);min-width:0}
+    /* 「隐藏界面」依赖键盘 H 键，触屏下无法恢复，隐藏该入口避免误触 */
+    body.touch #hideBtn{display:none}
+
+    /* 竖屏遮罩：由 JS 按实际视口宽高比切换（body.is-portrait），
+       不依赖 orientation 媒体查询——部分内置浏览器横屏后不会刷新该查询。 */
+    .rotate-hint{position:fixed;inset:0;z-index:45;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+      background:#0c0d09;color:var(--paper);text-align:center;padding:24px}
+    body.is-portrait .rotate-hint{display:flex}
+    .rotate-hint strong{font-size:17px;font-weight:600;letter-spacing:.18em}
+    .rotate-hint span{font-size:11px;letter-spacing:.1em;color:var(--muted)}
+    .rotate-hint i{display:block;width:54px;height:32px;border:1px solid var(--red);margin-bottom:6px}
+    .rotate-hint button{appearance:none;border:0;border-radius:0;background:var(--paper);color:#11120e;padding:13px 38px;margin-top:8px;
+      font:600 12px var(--font);letter-spacing:.28em;text-indent:.28em;cursor:pointer;pointer-events:auto;transition:opacity .18s}
+    .rotate-hint button:hover{opacity:.86}
+    .rotate-hint button:focus-visible{outline:1px solid var(--red);outline-offset:4px}
+
+    /* 全屏开关：右上角小图标，不占视野；全屏与窗口两种状态下图标不同 */
+    .fullscreen-toggle{position:fixed;z-index:44;top:calc(4px + env(safe-area-inset-top));right:calc(6px + env(safe-area-inset-right));
+      width:26px;height:26px;padding:0;display:flex;align-items:center;justify-content:center;
+      appearance:none;border:0;border-radius:0;background:rgba(17,18,14,.5);color:rgba(241,236,223,.72);
+      cursor:pointer;pointer-events:auto;transition:color .18s,background .18s}
+    .fullscreen-toggle:hover{color:var(--paper);background:rgba(17,18,14,.78)}
+    .fullscreen-toggle:focus-visible{outline:1px solid var(--red);outline-offset:2px}
+    .fullscreen-toggle svg{width:14px;height:14px;display:block}
+    .fullscreen-toggle .icon-exit{display:none}
+    .fullscreen-toggle.is-fullscreen .icon-enter{display:none}
+    .fullscreen-toggle.is-fullscreen .icon-exit{display:block}
+    /* 顶栏右侧按钮整体让出全屏开关的位置，桌面端与触屏端同一套偏移 */
+    .status{margin-right:32px}
+    body.is-portrait .fullscreen-toggle{display:none}
+
+    @media(max-width:900px){
+      /* 窄屏：品牌与操作按钮同排，状态提示独占第二行 */
+      .topbar{grid-template-columns:1fr auto;row-gap:5px; padding:7px 12px}
+      .brand p{display:none}
+      .status{grid-column:2;grid-row:1}
+      .battle-meta{grid-column:1/-1;grid-row:2;justify-self:start}
+      .roam-hint{grid-column:1/-1;grid-row:2;justify-self:start}
+      .status{gap:12px}.status #viewModeLabel{display:none}
+      /* 为底部签名让出位置，避免与折行的按键提示重叠 */
+      .bottom-bar{flex-wrap:wrap;gap:7px 16px;padding:7px 12px 30px}
+      .help{order:2;width:100%;gap:5px 11px}
+      .vitals{order:1;width:100%;min-width:0}
+      .lock-hint{left:12px;bottom:118px}
+      .scan-panel{bottom:112px}
+      .story-overlay,.game-over{padding:10vh 24px 18vh}
+      .leaderboard{padding:8vh 20px 14vh}
+      .lb-head h2{font-size:24px}
+      .story-title{font-size:34px}.story-text{font-size:13px}.game-card h2{font-size:28px}
+      .story-hint{left:24px;bottom:9vh}
+      .load-brand{left:22px;top:22px}.loader{width:84vw}.loading-screen{padding:0 22px 15vh}.loader-foot{right:22px;bottom:18px}
+      .lobby-top{padding:18px 20px 0}
+      /* 全屏开关固定在右上角，大厅的副标题让出它的位置，避免窄屏下互相遮挡 */
+      .lobby-meta{padding-right:34px}
+      .lobby-brand h2{font-size:16px}.lobby-brand p{display:none}
+      .lobby-bottom{flex-direction:column;align-items:stretch;gap:22px;padding:0 20px 22px}
+      .lobby-info{max-width:none}
+      .lobby-start{align-items:stretch}
+      .lobby-start button{width:100%;padding:15px 0}
+      .lobby-hint{text-align:center}
+    }
+    @media(max-width:520px){
+      .roam-hint{font-size:10px}
+      .story-title{font-size:30px}
+      .lobby-keys{grid-template-columns:repeat(2,auto)}
+      .lobby-info h3{font-size:15px}
+    }
+    /* 触屏设备：手机横屏宽度普遍在 900px 以下，但布局不应退化成桌面窄窗口的堆叠样式，
+       因此这里把大厅恢复成左右分栏，并按高度收紧间距。 */
+    body.touch .lobby-top{padding:16px 24px 0}
+    body.touch .lobby-brand h2{font-size:16px}
+    body.touch .lobby-brand p{display:none}
+    body.touch .lobby-bottom{flex-direction:row;align-items:flex-end;justify-content:space-between;gap:24px;padding:0 24px 22px}
+    body.touch .lobby-info{max-width:360px}
+    body.touch .lobby-info h3{font-size:15px;margin-bottom:10px}
+    body.touch .lobby-text{font-size:11px;line-height:1.75;margin-bottom:14px}
+    body.touch .lobby-keys{grid-template-columns:repeat(3,auto);gap:6px 16px}
+    body.touch .lobby-start{align-items:flex-end}
+    body.touch .lobby-start button{width:auto;padding:14px 40px}
+    body.touch .lobby-hint{text-align:right}
+    /* 大厅期间不显示游戏内控件：摇杆、视角区与动作组都只属于对局 */
+    body.touch.lobby-active .touch-ui{display:none}
+    @media(max-height:420px){
+      body.touch .lobby-top{padding:12px 24px 0}
+      body.touch .lobby-bottom{padding:0 24px 16px}
+      body.touch .lobby-text{display:none}
+    }
+    @media(prefers-reduced-motion:reduce){
+      .story-hint,.adrenaline.show i,.stamina-panel.state-exhausted .stamina-fill,.lobby-hint{animation:none}
+    }

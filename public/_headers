@@ -1,5 +1,11 @@
-# 页面本体：始终回源，保证改动立刻可见
+# 页面本体与脚本样式：始终回源校验，保证改动立刻可见
 /index.html
+  Cache-Control: no-cache
+
+/styles.css
+  Cache-Control: no-cache
+
+/js/*
   Cache-Control: no-cache
 
 # 模型与动作：内容不变则长期缓存。
